@@ -1,16 +1,116 @@
 rules_version = '2';
 service cloud.firestore {
- match /databases/{database}/documents {
-  function signedIn(){ return request.auth != null; }
-  function me(){ return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-  function active(){ return signedIn() && me().is_active == true; }
-  function admin(){ return active() && me().role == 'admin'; }
-  function sales(){ return active() && me().role == 'sales_rep'; }
-  match /users/{uid} { allow read: if active() && (request.auth.uid == uid || admin()); allow write: if admin(); }
-  match /clients/{id} { allow read: if active() && (admin() || resource.data.owner_uid == request.auth.uid); allow create: if active(); allow update: if active() && (admin() || resource.data.owner_uid == request.auth.uid); allow delete: if false; }
-  match /deals/{id} { allow read: if active() && (admin() || resource.data.assigned_to == request.auth.uid); allow create: if active(); allow update: if active() && (admin() || resource.data.assigned_to == request.auth.uid); allow delete: if admin(); }
-  match /milestones/{id} { allow read: if active(); allow create: if active(); allow update: if active(); allow delete: if admin(); }
-  match /invoices/{id} { allow read: if active(); allow create: if active(); allow update: if admin(); allow delete: if false; }
-  match /counters/{id} { allow read, write: if admin() || (active() && id == 'invoices'); }
- }
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function signedIn() { return request.auth != null; }
+    function active() { return signedIn() && me().is_active == true; }
+    function admin() { return active() && me().role == 'admin'; }
+    function sales() { return active() && me().role == 'sales_rep'; }
+    function validStage(s) { return s in ['Lead', 'Qualified', 'Proposal Sent', 'Closed Won', 'Closed Lost']; }
+    function dealOf(id) { return get(/databases/$(database)/documents/deals/$(id)).data; }
+    function milestoneOf(id) { return get(/databases/$(database)/documents/milestones/$(id)).data; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ---------- users ----------
+    match /users/{uid} {
+      allow read: if active() && (request.auth.uid == uid || admin());
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (active() && request.auth.uid == uid && changed().hasOnly(['last_login_at']));
+    }
+
+    // ---------- clients ----------
+    // Shared directory: every active user can read and create/edit clients.
+    // Only admins can archive/restore a client or change its billed total.
+    match /clients/{id} {
+      allow read: if active();
+      allow create: if active() && request.resource.data.owner_uid == request.auth.uid;
+      allow update: if active()
+        && request.resource.data.owner_uid == resource.data.owner_uid
+        && (admin() || (
+              request.resource.data.get('archived', false) == resource.data.get('archived', false)
+           && request.resource.data.get('total_billed_php', 0) == resource.data.get('total_billed_php', 0)));
+      allow delete: if false;
+    }
+
+    // ---------- deals ----------
+    // Reps only see and move deals assigned to them, and cannot reassign them.
+    match /deals/{id} {
+      allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
+      allow create: if (admin() || (sales() && request.resource.data.assigned_to == request.auth.uid))
+        && validStage(request.resource.data.stage)
+        && request.resource.data.value >= 0;
+      allow update: if validStage(request.resource.data.stage)
+        && request.resource.data.value >= 0
+        && (admin() || (sales()
+              && resource.data.assigned_to == request.auth.uid
+              && request.resource.data.assigned_to == resource.data.assigned_to));
+      allow delete: if admin();
+    }
+
+    // ---------- milestones ----------
+    // Reps can create/edit Pending <-> Ready to Invoice on their own deals.
+    // Invoiced/Paid are set only by the billing flow (Paid is admin only).
+    match /milestones/{id} {
+      allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
+      allow create: if active()
+        && request.resource.data.status in ['Pending', 'Ready to Invoice']
+        && request.resource.data.percentage > 0
+        && request.resource.data.percentage <= 100
+        && dealOf(request.resource.data.deal_id).stage == 'Closed Won'
+        && request.resource.data.assigned_to == dealOf(request.resource.data.deal_id).assigned_to
+        && (admin() || request.resource.data.assigned_to == request.auth.uid);
+      allow update: if admin()
+        || (sales() && resource.data.assigned_to == request.auth.uid && (
+              (resource.data.status in ['Pending', 'Ready to Invoice']
+                && request.resource.data.status in ['Pending', 'Ready to Invoice']
+                && changed().hasOnly(['status', 'updated_at']))
+           || (resource.data.status == 'Ready to Invoice'
+                && request.resource.data.status == 'Invoiced'
+                && changed().hasOnly(['status', 'invoice_id', 'invoice_number', 'updated_at'])
+                && existsAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoice_id)))
+        ));
+      allow delete: if admin();
+    }
+
+    // ---------- invoices ----------
+    // Created as Draft from a Ready milestone. Reps can mark their own Draft as Sent.
+    // Only admins can mark Paid or Void. Paid/Void invoices are locked.
+    match /invoices/{id} {
+      allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
+      allow create: if active()
+        && request.resource.data.status == 'Draft'
+        && request.resource.data.issued_by_uid == request.auth.uid
+        && (admin() || request.resource.data.assigned_to == request.auth.uid)
+        && milestoneOf(request.resource.data.milestone_id).status == 'Ready to Invoice'
+        && milestoneOf(request.resource.data.milestone_id).assigned_to == request.resource.data.assigned_to
+        && milestoneOf(request.resource.data.milestone_id).amount == request.resource.data.amount;
+      allow update: if
+        (admin()
+          && resource.data.status in ['Draft', 'Sent']
+          && request.resource.data.status in ['Draft', 'Sent', 'Paid', 'Void']
+          && (request.resource.data.status != 'Paid' || resource.data.status == 'Sent'))
+        || (sales()
+          && resource.data.assigned_to == request.auth.uid
+          && resource.data.status == 'Draft'
+          && request.resource.data.status == 'Sent'
+          && changed().hasOnly(['status', 'updated_at']));
+      allow delete: if false;
+    }
+
+    // ---------- counters ----------
+    // Invoice sequence helper. The value may only ever go up by exactly 1.
+    match /counters/{id} {
+      allow read: if active() && id.matches('invoices_[0-9]{4}(-[0-9]{2})?');
+      allow create: if active() && id.matches('invoices_[0-9]{4}(-[0-9]{2})?')
+        && request.resource.data.last_sequence == 1;
+      allow update: if active() && id.matches('invoices_[0-9]{4}(-[0-9]{2})?')
+        && request.resource.data.last_sequence == resource.data.last_sequence + 1;
+      allow delete: if false;
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
 }
