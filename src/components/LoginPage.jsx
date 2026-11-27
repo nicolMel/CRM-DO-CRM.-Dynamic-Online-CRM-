@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'react'
+import '../login.css'
+
+const MODULES = [
+  { name: 'Clients & Contacts', line: 'Find companies and their primary contacts.', icon: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></> },
+  { name: 'Sales Pipeline', line: 'Move deals through each sales stage.', icon: <><path d="M6 5v11" /><path d="M12 5v6" /><path d="M18 5v14" /></> },
+  { name: 'Billing & Invoices', line: 'Review invoices and track payments.', icon: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 17.5v-11" /></> },
+]
+
+const Svg = ({ children, size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+)
+
+/* Rings in the three colours of the EACOMM globe. The green arcs turn to the selected module. */
+function Emblem({ index }) {
+  const bars = [14, 26, 18, 34, 22, 40, 20, 30, 16]
+  return (
+    <svg className="em" viewBox="0 0 400 400" role="img" aria-label="EACOMM emblem">
+      <defs><clipPath id="disc"><circle cx="200" cy="200" r="84" /></clipPath></defs>
+      <ellipse cx="200" cy="372" rx="120" ry="12" fill="#16231c" opacity=".08" />
+      <g className="spin-a"><circle cx="200" cy="200" r="158" fill="none" stroke="#d6322b" strokeWidth="16" strokeLinecap="round" strokeDasharray="780 213" /></g>
+      <circle cx="200" cy="200" r="175" fill="none" stroke="#d6322b" strokeOpacity=".35" strokeWidth="2" />
+      <g className="spin-b"><circle cx="200" cy="200" r="126" fill="none" stroke="#16231c" strokeWidth="12" strokeLinecap="round" strokeDasharray="320 472" /><circle cx="200" cy="200" r="104" fill="none" stroke="#16231c" strokeWidth="5" strokeLinecap="round" strokeDasharray="150 503" /></g>
+      <g className="turn" style={{ transform: `rotate(${index * 120}deg)` }}>
+        <circle cx="200" cy="200" r="142" fill="none" stroke="#2b8a3e" strokeWidth="14" strokeLinecap="round" strokeDasharray="190 702" />
+        <circle cx="200" cy="200" r="115" fill="none" stroke="#2b8a3e" strokeWidth="8" strokeLinecap="round" strokeDasharray="110 612" strokeDashoffset="-300" />
+      </g>
+      <circle cx="200" cy="200" r="84" fill="#f2f4ef" stroke="#dfe3dc" strokeWidth="2" />
+      <g clipPath="url(#disc)">
+        {[-60, -30, 0, 30, 60].map((v) => <line key={v} x1="110" x2="290" y1={200 + v} y2={200 + v} stroke="#e1e5de" />)}
+        {bars.map((h, i) => <rect key={i} x={122 + i * 19} y={282 - h * 1.7} width="13" height={h * 1.7} rx="2" fill={i % 3 === 0 ? '#2b8a3e' : i % 3 === 1 ? '#b8c2b6' : '#16231c'} opacity={i % 3 === 1 ? 0.8 : 0.9} />)}
+      </g>
+    </svg>
+  )
+}
+
+export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot }) {
+  const root = useRef(null)
+  const [mod, setMod] = useState(0)
+  const [show, setShow] = useState(false)
+  const [caps, setCaps] = useState(false)
+  const valid = /^\S+@\S+\.\S+$/.test(email)
+
+  /* The page leans a little toward the cursor. No re-render: only CSS variables change. */
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const el = root.current
+    const onMove = (e) => {
+      el.style.setProperty('--px', ((e.clientX / innerWidth) * 2 - 1).toFixed(3))
+      el.style.setProperty('--py', ((e.clientY / innerHeight) * 2 - 1).toFixed(3))
+    }
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [])
+
+  return (
+    <div className="lp" ref={root}>
+      <svg className="lp-waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <path key={i} d={`M-80 ${620 + i * 22} C 240 ${430 + i * 30}, 560 ${760 - i * 18}, 860 ${560 + i * 14} S 1320 ${300 + i * 26}, 1540 ${420 + i * 20}`} fill="none" stroke="#c9cfc7" strokeOpacity={0.55 - i * 0.07} strokeWidth="1.4" />
+        ))}
+      </svg>
+
+      <header className="lp-head">
+        <div className="lp-brand">EACOMM<span>.</span><b>CRM</b></div>
+      </header>
+
+      <main className="lp-main">
+        <section className="lp-left">
+          <div className="lp-emblem"><Emblem index={mod} /></div>
+          <h1>From first contact to final invoice.</h1>
+          <p className="lp-lede">Manage client relationships, sales deals, and project billing in one workspace.</p>
+          <div className="lp-mods" role="tablist" aria-label="Open after sign-in">
+            <small>Open after sign-in</small>
+            {MODULES.map((m, i) => (
+              <button key={m.name} type="button" role="tab" aria-selected={i === mod} className={i === mod ? 'on' : ''} onClick={() => setMod(i)} onPointerEnter={() => setMod(i)}>
+                <Svg>{m.icon}</Svg>
+                <span><b>{m.name}</b><em>{m.line}</em></span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <form className="lp-card" onSubmit={onSubmit}>
+          <p className="lp-eyebrow">Team workspace</p>
+          <h2>Welcome back</h2>
+          <p className="lp-sub">Sign in with your EACOMM team account.</p>
+          <label>Email address
+            <span className="lp-field">
+              <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="you@example.com" />
+              {valid && <i className="ok" aria-label="Looks like a valid email"><Svg size={16}><path d="m5 12 5 5 9-10" /></Svg></i>}
+            </span>
+          </label>
+          <label>Password
+            <span className="lp-field">
+              <input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyUp={(e) => setCaps(e.getModifierState?.('CapsLock') || false)} onBlur={() => setCaps(false)} required placeholder="Enter your password" />
+              <button type="button" className="eye" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'}>
+                <Svg>{show ? <><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 8 10 8a13.2 13.2 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61" /><path d="M2 2l20 20" /></> : <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>}</Svg>
+              </button>
+            </span>
+          </label>
+          {caps && <p className="lp-hint">Caps Lock is on.</p>}
+          {error && <p className="lp-error" role="alert">{error}</p>}
+          {info && <p className="lp-hint" role="status">{info}</p>}
+          <button className="lp-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          {onForgot && <p className="lp-help"><button type="button" className="lp-link" onClick={onForgot} disabled={busy}>Forgot password?</button></p>}
+          <p className="lp-help">Need access? Contact your CRM administrator.</p>
+        </form>
+      </main>
+
+      <footer className="lp-foot">
+        <span>© EACOMM Corporation</span>
+      </footer>
+    </div>
+  )
+}

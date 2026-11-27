@@ -13,6 +13,33 @@ service cloud.firestore {
     function milestoneOf(id) { return get(/databases/$(database)/documents/milestones/$(id)).data; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
+    function invoiceMatchesMilestone(invoiceId) {
+      let invoice = request.resource.data;
+      let milestone = milestoneOf(invoice.milestone_id);
+      let linkedMilestone = getAfter(/databases/$(database)/documents/milestones/$(invoice.milestone_id)).data;
+      let assignee = milestone.get('assigned_to', null);
+      return milestone.status == 'Ready to Invoice'
+        && milestone.get('invoice_id', null) in [null, '']
+        && invoice.deal_id == milestone.deal_id
+        && invoice.assigned_to is string
+        && invoice.assigned_to != ''
+        && (assignee == invoice.assigned_to
+          || (assignee == null && admin() && dealOf(milestone.deal_id).assigned_to == invoice.assigned_to))
+        && milestone.amount == invoice.amount
+        && linkedMilestone.status == 'Invoiced'
+        && linkedMilestone.invoice_id == invoiceId
+        && linkedMilestone.invoice_number == invoice.invoice_number;
+    }
+
+    function draftMatchesMilestone(milestoneId, invoiceId, invoiceNumber) {
+      let invoice = getAfter(/databases/$(database)/documents/invoices/$(invoiceId)).data;
+      return invoice.status == 'Draft'
+        && invoice.milestone_id == milestoneId
+        && invoice.deal_id == resource.data.deal_id
+        && invoice.assigned_to == resource.data.assigned_to
+        && invoice.invoice_number == invoiceNumber;
+    }
+
     // ---------- users ----------
     match /users/{uid} {
       allow read: if active() && (request.auth.uid == uid || admin());
@@ -28,7 +55,7 @@ service cloud.firestore {
       allow read: if active();
       allow create: if active() && request.resource.data.owner_uid == request.auth.uid;
       allow update: if active()
-        && request.resource.data.owner_uid == resource.data.owner_uid
+        && request.resource.data.get('owner_uid', null) == resource.data.get('owner_uid', null)
         && (admin() || (
               request.resource.data.get('archived', false) == resource.data.get('archived', false)
            && request.resource.data.get('total_billed_php', 0) == resource.data.get('total_billed_php', 0)));
@@ -70,7 +97,7 @@ service cloud.firestore {
            || (resource.data.status == 'Ready to Invoice'
                 && request.resource.data.status == 'Invoiced'
                 && changed().hasOnly(['status', 'invoice_id', 'invoice_number', 'updated_at'])
-                && existsAfter(/databases/$(database)/documents/invoices/$(request.resource.data.invoice_id)))
+                && draftMatchesMilestone(id, request.resource.data.invoice_id, request.resource.data.invoice_number))
         ));
       allow delete: if admin();
     }
@@ -84,9 +111,7 @@ service cloud.firestore {
         && request.resource.data.status == 'Draft'
         && request.resource.data.issued_by_uid == request.auth.uid
         && (admin() || request.resource.data.assigned_to == request.auth.uid)
-        && milestoneOf(request.resource.data.milestone_id).status == 'Ready to Invoice'
-        && milestoneOf(request.resource.data.milestone_id).assigned_to == request.resource.data.assigned_to
-        && milestoneOf(request.resource.data.milestone_id).amount == request.resource.data.amount;
+        && invoiceMatchesMilestone(id);
       allow update: if
         (admin()
           && resource.data.status in ['Draft', 'Sent']
