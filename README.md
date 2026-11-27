@@ -1,32 +1,47 @@
 # EACOMM CRM
 
-React + Vite + Firebase CRM starter.
+EACOMM's CRM for managing clients, sales opportunities, payment milestones, and invoices. It uses React, Vite, Firebase Authentication, and Cloud Firestore.
 
-## Setup
-1. Install Node.js LTS.
-2. In this folder run `npm.cmd install` (Windows PowerShell).
-3. Run `npm.cmd run dev`.
-4. Open the local URL printed by Vite.
+## Local development
 
-Firebase project configuration is in `src/firebase/config.js`. Firebase Authentication Email/Password and Cloud Firestore must be enabled. Create a `users/{AUTH_UID}` document for each account with `full_name`, `email`, `role` (`admin` or `sales_rep`), and `is_active: true`.
+Use Node.js 24 and npm. From the project root in Windows PowerShell, run these commands and open the local URL printed by Vite.
 
-## Firestore collections
-`users`, `clients`, `deals`, `milestones`, `invoices`, and `counters`. Publish `firestore.rules` in Firebase Console > Firestore Database > Rules before using real data. Review rules with your project administrator before production.
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
 
-## Login page
-`src/components/LoginPage.jsx` (styles in `src/login.css`) is the sign-in screen: the EACOMM wordmark, a cursor-reactive emblem, a module list that turns the emblem's green arc, an email check, a show/hide password toggle and a Caps Lock hint. Firebase sign-in stays in `App.jsx`, which passes `email`, `password`, `error`, `busy` and `onSubmit` to it. Fonts (Barlow, Barlow Condensed) load from Google Fonts and fall back to system fonts when offline. Motion turns off for users who prefer reduced motion.
+Use `npm.cmd run lint` to check the code, `npm.cmd run build` to build into `dist/`, and `npm.cmd run preview` to preview the build locally.
 
-## Current functionality
-- Firebase email/password login and active-role profile check.
-- Live Firestore lists for clients, deals, milestones, invoices, and users.
-- Shared client directory with administrator-only archiving, plus deals, milestones, and invoices scoped to the assigned sales representative.
-- Milestone scheduling checks the remaining percentage. Billing supports creating a draft from a ready milestone, marking it sent, and administrator-only payment or voiding.
-- Invoice creation reserves the number, saves a client snapshot, and links the milestone in one transaction. Recording payment also updates the milestone and client billed total in one transaction.
-- Dashboard totals calculated from records.
+## Firebase setup and access
 
-## Important implementation notes
-- New invoice numbers use `YYYY-MM-NNN` and the Manila calendar. The sequence comes from `counters/invoices_YYYY` and continues across months in the same year. Existing invoice numbers are kept.
-- Receivables include sent invoices. Drafts enter receivables when marked sent. Sent invoices past their due date display as overdue.
-- Before deploying the new rules, backfill `assigned_to` on older milestones and invoices from their linked deals' `assigned_to` values. Sales representative queries use that field. Review records with missing or ambiguous deal links before assigning them. Administrators can still read legacy records, and legacy invoice `total` and `project` fields still display.
-- This is a working development baseline, not a production-certified deployment. Test permissions, invoice numbering, business validation, and all role scenarios with non-production data before launch.
-- Invoice download currently creates a basic text invoice file. **Mark sent** records the status in the CRM. Email dispatch, PDF layout, payment gateway integration, user administration UI, and an activity audit trail remain separate work.
+1. Configure the Firebase web app in `src/firebase/config.js`. Enable Email/Password sign-in in Firebase Authentication and create a Cloud Firestore database. The local development server uses this configured Firebase project.
+2. Create each account in Firebase Authentication. In Firestore, create a `users/{AUTH_UID}` document with the same UID, `full_name`, `email`, `role` (`admin` or `sales_rep`), and `is_active: true`.
+3. Apply `firestore.rules` and `firestore.indexes.json` to the Firebase project before working with real data. For existing records, review the migration notes below first.
+
+The Firestore collections are `users`, `clients`, `deals`, `milestones`, `invoices`, and `counters`.
+
+## Workspace features
+
+- **Sign-in and account settings.** Users can request a Firebase password reset from the sign-in screen and change their password from Account settings by confirming their current password. The Workspace ID photo is stored in the current browser for that user.
+- **Overview.** See active clients, open pipeline value, outstanding invoices, upcoming deal close dates, and billing follow-ups.
+- **Clients & Contacts.** Active users can search, add, and edit records in the shared client directory. Administrators can archive clients.
+- **Sales Pipeline.** Add or edit deals and move them between stages on the board. Administrators can assign deals to sales representatives. Sales representatives see their assigned deals, milestones, and invoices.
+- **Milestones.** Schedule payments against closed-won deals. The app checks the remaining percentage before saving a milestone. Mark a pending milestone **Ready to Invoice** when it can be billed.
+- **Reports.** View deal counts by stage, closed-deal win rate, probability-weighted forecast, and billing totals. Overview and Reports can generate optional on-device summaries of aggregate figures in browsers that support the Summarizer API. The figures are available on their own.
+
+## Billing and downloads
+
+- Create a **Draft** invoice from a ready milestone. A single Firestore transaction reserves the invoice number, saves a snapshot of the client details, and links the invoice to the milestone.
+- **Mark sent** records that the invoice was sent and moves it into receivables. Send the billing statement to the client separately. Sent invoices past their due date appear as **Overdue**.
+- Administrators can record payment for a sent invoice with a payment reference. The same transaction marks the invoice and milestone **Paid** and updates the client's billed total. Voiding a draft or sent invoice returns its milestone to **Ready to Invoice**.
+- In **Billing & Invoices**, use the download icon on an invoice row to save its PDF billing statement. Choose **Export → Download CSV** or **Download PDF** to save the invoice list for the current **Status** filter.
+- In **Reports**, choose **Export deals → Download CSV** or **Download PDF** to save the deal list available to your account. Both list exports still download when empty. The CSV contains column headers and the PDF explains that there are no records to export.
+- PDF files use built-in fonts and display unsupported characters as `?`. CSV files preserve the original text.
+
+## Invoice numbering and existing records
+
+- Invoice numbers use `YYYY-MM-NNN` and the Manila calendar. The sequence in `counters/invoices_YYYY` continues across months within the same year. Existing invoice numbers are kept.
+- Before rolling out the rules to an existing project, backfill `assigned_to` on older milestones and invoices using their linked deal's assignee. Sales representative queries use this field. Review missing or ambiguous deal links before assigning records.
+- Payment and voiding require the invoice and milestone to link to each other and reference the same deal. Review older records with missing links. Legacy invoices can still display amounts from `total` and project names from `project`.
+- Verify role permissions, invoice numbering, and billing transitions with non-production data before rollout.
