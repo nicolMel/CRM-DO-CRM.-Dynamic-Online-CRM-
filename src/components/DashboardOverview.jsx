@@ -259,6 +259,13 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
               fill="none" stroke={wave.color} strokeOpacity={wave.opacity} strokeWidth={wave.width} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
+        {/* Phones: the same lines redrawn to run edge to edge, from the left side up toward the ID card. */}
+        <svg className={styles.wavesMobile} viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+          {WAVES.map((wave, i) => (
+            <path key={i} d={`M0 ${118 + i * 7} C 110 ${126 + i * 5}, 230 ${70 + i * 9}, 400 ${18 + i * 13}`}
+              fill="none" stroke={wave.color} strokeOpacity={wave.opacity} strokeWidth={wave.width} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          ))}
+        </svg>
         <div className={styles.welcomeCopy}>
           <h1>Welcome back, {displayName}!</h1>
           <p>{todayLabel}</p>
