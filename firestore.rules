@@ -51,10 +51,16 @@ service cloud.firestore {
     // ---------- clients ----------
     // Shared directory: every active user can read and create/edit clients.
     // Only admins can archive/restore a client or change its billed total.
+    // Contacts are an embedded list: [{ id, name, email, phone, position, is_primary }].
+    function validContacts(data) {
+      return !('contacts' in data) || (data.contacts is list && data.contacts.size() <= 50);
+    }
     match /clients/{id} {
       allow read: if active();
-      allow create: if active() && request.resource.data.owner_uid == request.auth.uid;
+      allow create: if active() && request.resource.data.owner_uid == request.auth.uid
+        && validContacts(request.resource.data);
       allow update: if active()
+        && validContacts(request.resource.data)
         && request.resource.data.get('owner_uid', null) == resource.data.get('owner_uid', null)
         && (admin() || (
               request.resource.data.get('archived', false) == resource.data.get('archived', false)

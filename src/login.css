@@ -16,6 +16,8 @@
 .lp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 24px; padding: 18px clamp(18px, 5vw, 72px); animation: lp-drop .9s cubic-bezier(.42, 0, .58, 1) both; }
 .lp-brand { display: inline-flex; align-items: baseline; font: 700 32px/1 var(--font-display); letter-spacing: -.5px; }
 .lp-brand span { color: var(--red); }
+/* The EACOMM logo mark, sized with the wordmark so it scales with it. */
+.lp-logo { width: 1.2em; height: 1.2em; margin-right: .32em; align-self: center; object-fit: contain; }
 .lp-brand b { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--panel-line); font: 600 14px/1 var(--font-body); letter-spacing: .1em; color: var(--deep); }
 
 /* Main */
@@ -49,7 +51,7 @@
 .lp-mods button b { display: block; font-size: 15px; font-weight: 650; }
 .lp-mods button em { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .lp-mods button:hover { transform: translateY(-2px); }
-.lp-mods button.on { background: var(--green-tint); border-color: var(--green); box-shadow: 0 10px 24px -16px rgba(31, 74, 55, .5); }
+.lp-mods button.on { background: var(--green-tint); border-color: var(--green); box-shadow: 0 10px 24px -16px rgba(31, 61, 27, .4); }
 .lp-mods button.on svg { color: var(--green); }
 
 /* Form card */
@@ -99,3 +101,29 @@
 
 .lp-link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .lp-link:disabled{opacity:.6;cursor:default}
+
+/* Desktop: size everything to the window height so the whole page fits without scrolling. */
+@media (min-width: 901px) {
+  .lp-head { padding-block: clamp(10px, 2svh, 22px) 0; }
+  .lp-brand { font-size: clamp(28px, 4svh, 40px); }
+  .lp-main { padding-block: 0; grid-template-columns: minmax(0, 580px) minmax(0, 500px); align-content: center; gap: clamp(32px, 6vw, 120px); }
+  .lp-emblem { width: clamp(100px, 20svh, 260px); margin-bottom: 1.2svh; }
+  .lp-left h1 { font-size: clamp(40px, min(5.6vw, 8.6svh), 92px); }
+  .lp-lede { max-width: 44ch; font-size: clamp(16px, 2.4svh, 22px); margin: clamp(8px, 2svh, 20px) 0 clamp(10px, 2.6svh, 26px); }
+  .lp-mods { max-width: 580px; gap: clamp(6px, 1.1svh, 10px); }
+  .lp-mods small { font-size: clamp(12px, 1.5svh, 14px); }
+  .lp-mods button { min-height: 0; padding-block: clamp(8px, 1.4svh, 14px); }
+  .lp-mods button b { font-size: clamp(15px, 2svh, 18px); }
+  .lp-mods button em { font-size: clamp(13px, 1.7svh, 15px); }
+  /* The card spans the same height as the left column: top lines up with the emblem, bottom with the last module button. */
+  .lp-card { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: clamp(26px, 5svh, 48px) clamp(28px, 3vw, 56px); }
+  .lp-card > .lp-help:last-child { margin-top: auto; padding-top: clamp(14px, 2.4svh, 24px); border-top: 1px solid var(--panel-line); }
+  .lp-eyebrow { font-size: clamp(12px, 1.5svh, 14px); }
+  .lp-card h2 { font-size: clamp(36px, 5.8svh, 54px); }
+  .lp-sub { font-size: clamp(16px, 2.1svh, 19px); }
+  .lp-card label { margin-top: clamp(12px, 2.5svh, 22px); font-size: clamp(14px, 1.8svh, 16px); }
+  .lp-field input { min-height: clamp(44px, 6.6svh, 60px); font-size: clamp(16px, 2svh, 18px); }
+  .lp-submit { min-height: clamp(46px, 6.8svh, 62px); margin-top: clamp(16px, 3svh, 28px); font-size: clamp(16px, 2svh, 18px); }
+  .lp-help { margin-top: clamp(10px, 2.2svh, 20px); font-size: clamp(14px, 1.8svh, 16px); }
+  .lp-foot { padding-block: 6px clamp(8px, 1.4svh, 14px); }
+}

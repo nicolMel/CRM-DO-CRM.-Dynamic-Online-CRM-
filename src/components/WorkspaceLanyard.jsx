@@ -4,9 +4,9 @@ import Lanyard from './Lanyard.jsx'
 const WIDTH = 900
 const HEIGHT = 640
 const PAPER = '#fbfbf8'
-const FOREST = '#1f4a37'
-const STRAP = '#cce2d2'
-const INK = '#16231c'
+const FOREST = '#1f3d1b'
+const STRAP = '#dee9da'
+const INK = '#121412'
 const MUTED = '#55635a'
 const FONT = 'Barlow, "Segoe UI", sans-serif'
 
@@ -37,10 +37,10 @@ function makeFaces(mark, portrait, { name, initials, roleLabel }) {
   context.font = `700 62px ${FONT}`
   context.fillStyle = FOREST
   context.fillText('EACOMM CRM', mark ? 185 : 66, 139)
-  context.fillStyle = '#d4e0d5'
+  context.fillStyle = '#dbe5d7'
   context.fillRect(64, 219, WIDTH - 128, 4)
 
-  context.fillStyle = '#e0ece1'
+  context.fillStyle = '#ebf2e8'
   context.beginPath()
   context.roundRect(64, 280, 156, 156, 19)
   context.fill()

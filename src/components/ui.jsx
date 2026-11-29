@@ -1,0 +1,110 @@
+// Small shared building blocks for the dashboard pages.
+import { Plus } from 'lucide-react'
+import { calendarDay } from './workspaceDates.js'
+
+/* Page header: title, one-line description, optional action, and live figures shown as summary cards. */
+export function PageHeader({ title, sub, figures = [], action, actionLabel = 'Add new' }) {
+  return (
+    <header className="page-header">
+      <div className="page-header-main">
+        <div className="page-header-copy">
+          <h1>{title}</h1>
+          <p>{sub}</p>
+        </div>
+        {action && <button className="primary" type="button" onClick={action}><Plus size={16} aria-hidden="true" /> {actionLabel}</button>}
+      </div>
+      {figures.length > 0 && (
+        <div className="stats page-figures">
+          {figures.map(({ label, value, icon: Icon, tone }) => (
+            <section key={label} className="stat" data-tone={tone}>
+              <div className="stat-top"><span>{label}</span>{Icon && <i aria-hidden="true"><Icon /></i>}</div>
+              <b>{value}</b>
+            </section>
+          ))}
+        </div>
+      )}
+    </header>
+  )
+}
+
+/* Coloured initials for a company or person. The colour comes from the name, so it stays the same everywhere. */
+const BADGE_TONES = [
+  ['#e7efe5', '#2f6529'], ['#f4ece2', '#7d5420'], ['#e8edf3', '#3a5677'],
+  ['#f2e8ec', '#7f3a52'], ['#e6efec', '#33665a'], ['#eeebe3', '#62563a'],
+]
+export function InitialsBadge({ name, size = 34, round = false }) {
+  const text = String(name || '?').trim()
+  const initials = text.split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase() || '?'
+  let hash = 0
+  for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) >>> 0
+  const [bg, fg] = BADGE_TONES[hash % BADGE_TONES.length]
+  return (
+    <span className="initials-badge" aria-hidden="true"
+      style={{ width: size, height: size, background: bg, color: fg, borderRadius: round ? '50%' : Math.round(size * 0.3), fontSize: Math.round(size * 0.38) }}>
+      {initials}
+    </span>
+  )
+}
+
+/* "Due in 5 days" / "12 days overdue": amber within a week, red once past. */
+export function DueChip({ value, today, label = 'Due', lateLabel = 'overdue' }) {
+  const day = calendarDay(value)
+  if (day === null || !Number.isFinite(today)) return null
+  const diff = Math.round(day - today)
+  const tone = diff < 0 ? 'late' : diff <= 7 ? 'soon' : 'later'
+  const text = diff < 0 ? `${-diff} ${-diff === 1 ? 'day' : 'days'} ${lateLabel}`
+    : diff === 0 ? `${label} today`
+    : diff === 1 ? `${label} tomorrow`
+    : `${label} in ${diff} days`
+  return <span className="due-chip" data-tone={tone}>{text}</span>
+}
+
+/* Stacked bar with a legend, for shares of a whole (collected vs outstanding, paid vs scheduled). */
+export function SplitBar({ segments, format = v => v, label }) {
+  const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0)
+  return (
+    <div className="split-bar">
+      <div className="split-track" role="img" aria-label={label ?? segments.map(s => `${s.label} ${format(s.value)}`).join(', ')}>
+        {total > 0 && segments.map(s => s.value > 0 && <span key={s.label} style={{ width: `${(s.value / total) * 100}%`, background: s.color }} />)}
+      </div>
+      <ul className="split-legend">
+        {segments.map(s => (
+          <li key={s.label}><i style={{ background: s.color }} aria-hidden="true" />{s.label}<b>{format(s.value)}</b></li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* Grey placeholder rows while records load, instead of "Loading…" text. */
+export function SkeletonRows({ rows = 4, columns = 6 }) {
+  return Array.from({ length: rows }, (_, r) => (
+    <tr key={r} className="skeleton-row" aria-hidden="true">
+      {Array.from({ length: columns }, (_, c) => <td key={c}><span className="skeleton" style={{ width: `${c === 0 ? 70 : 40 + ((r + c) % 3) * 15}%` }} /></td>)}
+    </tr>
+  ))
+}
+export function SkeletonBlock({ height = 120 }) {
+  return <div className="skeleton skeleton-block" style={{ height }} aria-hidden="true" />
+}
+
+/* Empty state: a quiet line illustration in brand colours, a message, and the next step. */
+export function EmptyState({ icon: Icon, title, text, actionLabel, onAction }) {
+  return (
+    <div className="empty-state">
+      <svg className="empty-art" viewBox="0 0 160 110" aria-hidden="true">
+        <ellipse cx="80" cy="98" rx="46" ry="6" fill="#1f3d1b" opacity=".06" />
+        <circle cx="80" cy="52" r="40" fill="none" stroke="#2f6529" strokeOpacity=".14" strokeWidth="1.5" strokeDasharray="190 62" />
+        <circle cx="80" cy="52" r="31" fill="#edf3eb" />
+        <path d="M30 70 C 48 30, 110 22, 132 40" fill="none" stroke="#40a028" strokeOpacity=".35" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M34 80 C 60 50, 112 46, 128 58" fill="none" stroke="#d80000" strokeOpacity=".22" strokeWidth="1.2" strokeLinecap="round" />
+        <circle cx="122" cy="24" r="3" fill="#d80000" opacity=".5" />
+        <circle cx="36" cy="40" r="2.5" fill="#40a028" opacity=".6" />
+      </svg>
+      {Icon && <span className="empty-icon" aria-hidden="true"><Icon size={22} /></span>}
+      <b>{title}</b>
+      {text && <p>{text}</p>}
+      {actionLabel && onAction && <button className="primary" type="button" onClick={onAction}><Plus size={15} aria-hidden="true" /> {actionLabel}</button>}
+    </div>
+  )
+}
