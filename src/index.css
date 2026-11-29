@@ -406,7 +406,7 @@ body { margin: 0; min-width: 320px; }
   --shadow-soft: #0e17120a;
   --card-shadow: 0 1px 2px #0e17120a, 0 6px 20px -12px #0e171224;
   --radius: 14px;
-  --glass-bg: #ffffffc7;
+  --glass-bg: #fffffff2;
   --glass-edge: #ffffffb3;
   --glass-blur: blur(20px) saturate(1.6);
   --glass-shadow: inset 0 1px 0 #ffffffcc, 0 1px 2px #0e17120f, 0 24px 56px -16px #0e171247;
@@ -623,17 +623,17 @@ body { margin: 0; min-width: 320px; }
 
 /* ---------- Modals and menus ---------- */
 /* Frosted glass: a translucent panel that blurs the page behind it, with a bright hairline edge. */
-.app-shell .modal-backdrop { background: #0e17122e; backdrop-filter: blur(3px) saturate(1.1); -webkit-backdrop-filter: blur(3px) saturate(1.1); animation: glass-fade .18s ease-out both; }
+.app-shell .modal-backdrop { background: #0e171252; backdrop-filter: blur(6px) saturate(1.1); -webkit-backdrop-filter: blur(6px) saturate(1.1); animation: glass-fade .18s ease-out both; }
 .app-shell .modal {
   border-radius: 18px; padding: 22px 24px; border: 1px solid var(--glass-edge);
-  background: linear-gradient(160deg, #ffffffd9 0%, #ffffffb8 100%);
+  background: linear-gradient(160deg, #fffffffa 0%, #fffffff0 100%);
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-shadow); animation: glass-rise .22s cubic-bezier(.2, .8, .2, 1) both;
 }
 .app-shell .modal h3 { font-size: 1.1rem; font-weight: 750; }
-.app-shell .modal :is(.field input, .field select, .field textarea) { border-color: #dfe5e1cc; background: #ffffffb3; }
+.app-shell .modal :is(.field input, .field select, .field textarea) { border-color: var(--panel-line); background: #fff; }
 .app-shell .modal :is(.field input, .field select, .field textarea):focus { background: #fff; }
-.app-shell .modal .outline { border-color: #dfe5e1; background: #ffffffa6; }
+.app-shell .modal .outline { border-color: var(--panel-line); background: #fff; }
 .app-shell .dashboard-dropdown-options {
   border-radius: 12px; border: 1px solid var(--glass-edge); background: var(--glass-bg); padding: 6px;
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow);
@@ -703,8 +703,8 @@ body { margin: 0; min-width: 320px; }
 .app-shell .contacts-editor legend span { display: block; font-size: var(--text-body); font-weight: 700; color: var(--ink); }
 .app-shell .contacts-editor legend small { display: block; margin: -6px 0 2px; color: var(--muted); font-size: var(--text-caption); }
 .app-shell .contacts-empty { padding: 14px; border: 1px dashed var(--panel-line); border-radius: 12px; color: var(--muted); font-size: var(--text-detail); text-align: center; }
-.app-shell .contact-row { padding: 10px 12px 12px; border: 1px solid #dfe5e1cc; border-radius: 12px; background: #ffffff8c; transition: border-color .15s, background-color .15s; }
-.app-shell .contact-row[data-primary] { border-color: #2f652966; background: #edf3ebb3; }
+.app-shell .contact-row { padding: 10px 12px 12px; border: 1px solid #dfe5e1cc; border-radius: 12px; background: var(--paper); transition: border-color .15s, background-color .15s; }
+.app-shell .contact-row[data-primary] { border-color: #2f652966; background: var(--green-tint); }
 .app-shell .contact-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .app-shell .contact-primary { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; color: var(--muted); font-size: var(--text-caption); font-weight: 650; transition: background-color .15s, color .15s; }
 .app-shell .contact-primary:hover { background: var(--soft); color: var(--ink); }
@@ -755,7 +755,7 @@ body { margin: 0; min-width: 320px; }
   display: grid; grid-template-columns: minmax(150px, 1.6fr) 96px minmax(110px, 1fr) 150px 150px 36px; align-items: center; gap: 8px;
 }
 .app-shell .schedule-head { padding: 0 10px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.app-shell .schedule-row { padding: 8px 10px; border: 1px solid #dfe5e1cc; border-radius: 12px; background: #ffffff99; }
+.app-shell .schedule-row { padding: 8px 10px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--paper); }
 .app-shell .schedule-row.is-locked { background: #f3f5f4b3; color: var(--muted); font-size: var(--text-detail); }
 .app-shell .schedule-row.is-locked [role="cell"]:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600; }
 .app-shell .schedule-row input, .app-shell .schedule-row select {
@@ -769,7 +769,7 @@ body { margin: 0; min-width: 320px; }
 .app-shell .schedule-row .num { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
 .app-shell .schedule-row .icon-btn:hover { background: var(--red-tint); color: var(--red-ink); }
 .app-shell .schedule-add { justify-self: start; }
-.app-shell .schedule-total { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: #ffffffb3; font-size: var(--text-detail); color: var(--muted); }
+.app-shell .schedule-total { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--paper); font-size: var(--text-detail); color: var(--muted); }
 .app-shell .schedule-total b { color: var(--ink); font-size: var(--text-body); font-variant-numeric: tabular-nums; }
 .app-shell .schedule-meter { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: var(--soft); }
 .app-shell .schedule-meter span { display: block; height: 100%; background: var(--stage-qualified); transition: width .25s ease; }
@@ -792,14 +792,6 @@ body { margin: 0; min-width: 320px; }
    empty states, richer deal cards, background texture, page entrance.
    ===================================================================== */
 
-/* A faint dot grid gives the canvas depth without competing with the cards. */
-.app-shell {
-  background:
-    radial-gradient(circle, #1f3d1b14 1px, transparent 1.3px) 0 0 / 22px 22px,
-    radial-gradient(900px 420px at 100% 0%, #edf3eb 0%, transparent 70%),
-    var(--canvas);
-  background-attachment: fixed;
-}
 /* A soft brand tint at the top of the sidebar, behind the logo. */
 .app-shell .sidebar { background: linear-gradient(180deg, #edf3eb 0%, var(--surface) 160px); }
 
@@ -888,8 +880,18 @@ body { margin: 0; min-width: 320px; }
 .app-shell .stat:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -18px var(--shadow); }
 
 @media (max-width: 700px) {
-  .app-shell .page-header-main { flex-wrap: wrap; }
-  .app-shell .page-header-main .primary { width: 100%; }
+  /* Phones: the title area becomes its own card, with the add button compact in the top-right corner. */
+  .app-shell .page-header { gap: 12px; }
+  .app-shell .page-header-main {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 12px;
+    padding: 16px; border: 1px solid var(--panel-line); border-radius: var(--radius);
+    background: var(--surface); box-shadow: var(--card-shadow);
+  }
+  .app-shell .page-header-copy { display: contents; }
+  .app-shell .page-header-copy h1 { grid-column: 1; grid-row: 1; align-self: center; font-size: 1.2rem; line-height: 1.25; }
+  .app-shell .page-header-copy p { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: var(--text-detail); }
+  .app-shell .page-header-main .primary { grid-column: 2; grid-row: 1; min-height: 34px; padding: 6px 12px; gap: 6px; font-size: 13px; white-space: nowrap; box-shadow: 0 4px 10px -6px #1f3d1b99; }
+  .app-shell .page-header-main .primary svg { width: 14px; height: 14px; }
   .app-shell .deal-progress > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .app-shell .report-bars > div { grid-template-columns: 100px minmax(0, 1fr) 96px; }
 }

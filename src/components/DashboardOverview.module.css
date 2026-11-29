@@ -44,7 +44,8 @@
   animation: waves-drift 16s ease-in-out infinite alternate;
 }
 @keyframes waves-drift { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
-@media (prefers-reduced-motion: reduce) { .waves { animation: none; } }
+.wavesMobile { display: none; }
+@media (prefers-reduced-motion: reduce) { .waves, .wavesMobile { animation: none; } }
 .welcomeCopy, .badgeDock { position: relative; z-index: 1; }
 .welcomeCopy { flex: 1 1 22rem; min-width: 0; padding-block: 22px; }
 .welcomeCopy h1 { font-size: clamp(1.3rem, 1.9vw, 1.65rem); font-weight: 800; letter-spacing: -.025em; line-height: 1.15; overflow-wrap: anywhere; }
@@ -319,11 +320,44 @@
   .row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
-  .welcome { flex-wrap: wrap; justify-content: center; }
-  .welcomeCopy { padding-block: 18px 0; }
-  .workspaceId { height: 9rem; }
-  .metrics { gap: 10px; }
-  .metric { padding: 14px; }
+  /* Welcome: greeting top left, ID card top right, buttons full width underneath. */
+  .welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(150px, 40vw, 190px);
+    /* The date row takes the spare height, so the date stays right under the greeting. */
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "title id" "date id" "actions actions";
+    align-items: start;
+    gap: 0 8px;
+    padding: 18px 16px 16px;
+  }
+  .welcomeCopy { display: contents; }
+  .welcomeCopy h1 { grid-area: title; position: relative; z-index: 1; font-size: 1.3rem; }
+  .welcomeCopy > p { grid-area: date; position: relative; z-index: 1; margin-top: 4px; }
+  .welcomeActions { grid-area: actions; position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; margin-top: 16px; }
+  .welcomeActions :global(.primary), .welcomeActions :global(.outline) { justify-content: center; }
+  .badgeDock { grid-area: id; align-self: start; margin-top: -18px; }
+  .workspaceId { height: clamp(8.5rem, 34vw, 10rem); }
+  .idFallback { inset: 30px auto auto 50%; width: calc(100% - 4px); }
+
+  /* Lines: edge to edge above the buttons, softer behind the greeting so the text stays clear. */
+  .waves { display: none; }
+  .wavesMobile {
+    display: block; position: absolute; top: 0; left: 0; z-index: 0; width: 100%; height: calc(100% - 60px); pointer-events: none;
+    -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / .45) 0%, #000 55%);
+    mask-image: linear-gradient(to right, rgb(0 0 0 / .45) 0%, #000 55%);
+    animation: waves-drift 16s ease-in-out infinite alternate;
+  }
+
+  /* Summary cards: a compact two-by-two grid. */
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .metric { gap: 6px; padding: 12px; border-radius: 14px; }
+  .metricTop { gap: 8px; font-size: 12px; }
+  .metricTop i { width: 28px; height: 28px; border-radius: 8px; }
+  .metricTop i svg { width: 15px; height: 15px; }
+  .metricArrow { display: none; }
+  .metric strong { font-size: clamp(1rem, 4.6vw, 1.2rem); letter-spacing: -.02em; }
+  .metric small { font-size: 11px; padding: 2px 7px; }
   .cardHeader { flex-wrap: wrap; }
   .dealHead, .dealRow { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   .dealHead span:nth-child(2), .dealHead span:nth-child(3), .dealRow > span:nth-child(2), .dealRow > span:nth-child(3) { display: none; }
