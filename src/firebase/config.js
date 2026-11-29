@@ -1,7 +1,7 @@
 
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { connectAuthEmulator, getAuth } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: "AIzaSyBHE5Y2p7i-ZltYmHlu7Aj4G06rgWnTA9g",
@@ -12,9 +12,18 @@ const firebaseConfig = {
   appId: "1:448257547582:web:15d7eb7a1088501e01a06f"
 }
 
-const app = initializeApp(firebaseConfig)
+// `npm run dev:local` starts Vite in "emulator" mode: the app then talks to the local
+// Firebase emulators under the demo-crm project, so nothing touches the live database.
+const useEmulators = import.meta.env.MODE === 'emulator'
+
+const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: 'demo-crm' } : firebaseConfig)
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)
+
+if (useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8085)
+}
 
 export default app

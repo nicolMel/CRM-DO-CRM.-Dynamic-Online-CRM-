@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
-import { Eye, EyeOff, ImagePlus, LogOut } from 'lucide-react'
+import { Eye, EyeOff, ImagePlus } from 'lucide-react'
+import { PageHeader } from './ui.jsx'
 import { changePassword } from '../firebase/auth'
 import { prepareProfilePhoto } from '../lib/profilePhotoImage.js'
 import styles from './AccountSettings.module.css'
@@ -20,7 +21,7 @@ const passwordFields = [
   { name: 'confirmPassword', label: 'Confirm new password', revealLabel: 'password confirmation', autoComplete: 'new-password' },
 ]
 
-export default function AccountSettings({ displayName, email, roleLabel, photo, onPhotoChange, onLogout }) {
+export default function AccountSettings({ displayName, email, roleLabel, photo, onPhotoChange }) {
   const profileTitle = useId()
   const passwordTitle = useId()
   const feedbackId = useId()
@@ -28,8 +29,6 @@ export default function AccountSettings({ displayName, email, roleLabel, photo, 
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState(null)
   const [visiblePasswords, setVisiblePasswords] = useState({})
-  const [signingOut, setSigningOut] = useState(false)
-  const [signOutError, setSignOutError] = useState(false)
   const photoInput = useRef(null)
   const [previewPhoto, setPreviewPhoto] = useState('')
   const [preparingPhoto, setPreparingPhoto] = useState(false)
@@ -62,17 +61,6 @@ export default function AccountSettings({ displayName, email, roleLabel, photo, 
     }
   }
 
-  async function signOut() {
-    setSigningOut(true)
-    setSignOutError(false)
-    try {
-      await onLogout()
-    } catch {
-      setSignOutError(true)
-    } finally {
-      setSigningOut(false)
-    }
-  }
 
   async function submitPassword(event) {
     event.preventDefault()
@@ -106,7 +94,7 @@ export default function AccountSettings({ displayName, email, roleLabel, photo, 
 
   return (
     <div className={styles.page}>
-      <div className="page-head"><h1>Account settings</h1></div>
+      <PageHeader title="Account settings" sub="Your profile, photo, and password." />
       <div className={styles.layout}>
         <section className={styles.profile} aria-labelledby={profileTitle}>
           <h2 id={profileTitle}>Profile</h2>
@@ -163,18 +151,11 @@ export default function AccountSettings({ displayName, email, roleLabel, photo, 
             <dt>Work email</dt>
             <dd>{email || 'Unavailable'}</dd>
           </dl>
-          <div className={styles.profileActions}>
-            <button className="outline" type="button" onClick={signOut} disabled={busy || signingOut}>
-              <LogOut size={16} aria-hidden="true" />
-              {signingOut ? 'Signing out…' : 'Sign out'}
-            </button>
-            {signOutError && <p className={styles.feedback} data-type="error" role="alert">Could not sign out. Try again.</p>}
-          </div>
         </section>
         <section className={styles.security} aria-labelledby={passwordTitle}>
           <h2 id={passwordTitle}>Change password</h2>
           <form className={styles.passwordForm} onSubmit={submitPassword}>
-            <fieldset className={styles.fields} disabled={busy || signingOut} aria-label="Password fields">
+            <fieldset className={styles.fields} disabled={busy} aria-label="Password fields">
               {passwordFields.map(({ name, label, revealLabel, autoComplete }) => {
                 const inputId = `${passwordTitle}-${name}`
                 const isVisible = visiblePasswords[name]

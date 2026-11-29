@@ -151,19 +151,8 @@
   margin-top: 4px;
 }
 
-.profileActions {
-  margin-block-start: auto;
-  padding-block-start: 24px;
-}
 
-.profileActions button {
-  min-height: 44px;
-}
 
-.profileActions button:disabled {
-  cursor: default;
-  color: var(--muted);
-}
 
 .passwordForm {
   margin-top: 22px;
@@ -264,3 +253,12 @@
     width: 100%;
   }
 }
+
+/* ---------- Theme refresh ---------- */
+.layout { border-color: var(--panel-line); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+.profile { border-inline-end-color: var(--line); background: radial-gradient(420px 220px at 0% 0%, var(--green-tint) 0%, transparent 70%), var(--paper); color: var(--ink); }
+.layout h2 { font-size: 1.1rem; font-weight: 750; }
+.idPreview { border-color: var(--panel-line); border-block-end: 2px solid var(--green); border-radius: 14px; box-shadow: var(--card-shadow); }
+.portrait { border-radius: 12px; background: var(--deep); color: #fff; }
+.name { font-weight: 800; letter-spacing: -.02em; }
+.fields .inputWrap input { border-radius: 10px; }

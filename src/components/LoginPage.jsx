@@ -17,18 +17,18 @@ function Emblem({ index }) {
   return (
     <svg className="em" viewBox="0 0 400 400" role="img" aria-label="EACOMM emblem">
       <defs><clipPath id="disc"><circle cx="200" cy="200" r="84" /></clipPath></defs>
-      <ellipse cx="200" cy="372" rx="120" ry="12" fill="#16231c" opacity=".08" />
-      <g className="spin-a"><circle cx="200" cy="200" r="158" fill="none" stroke="#d6322b" strokeWidth="16" strokeLinecap="round" strokeDasharray="780 213" /></g>
-      <circle cx="200" cy="200" r="175" fill="none" stroke="#d6322b" strokeOpacity=".35" strokeWidth="2" />
-      <g className="spin-b"><circle cx="200" cy="200" r="126" fill="none" stroke="#16231c" strokeWidth="12" strokeLinecap="round" strokeDasharray="320 472" /><circle cx="200" cy="200" r="104" fill="none" stroke="#16231c" strokeWidth="5" strokeLinecap="round" strokeDasharray="150 503" /></g>
+      <ellipse cx="200" cy="372" rx="120" ry="12" fill="#111111" opacity=".08" />
+      <g className="spin-a"><circle cx="200" cy="200" r="158" fill="none" stroke="#d80000" strokeWidth="16" strokeLinecap="round" strokeDasharray="780 213" /></g>
+      <circle cx="200" cy="200" r="175" fill="none" stroke="#d80000" strokeOpacity=".35" strokeWidth="2" />
+      <g className="spin-b"><circle cx="200" cy="200" r="126" fill="none" stroke="#111111" strokeWidth="12" strokeLinecap="round" strokeDasharray="320 472" /><circle cx="200" cy="200" r="104" fill="none" stroke="#111111" strokeWidth="5" strokeLinecap="round" strokeDasharray="150 503" /></g>
       <g className="turn" style={{ transform: `rotate(${index * 120}deg)` }}>
-        <circle cx="200" cy="200" r="142" fill="none" stroke="#2b8a3e" strokeWidth="14" strokeLinecap="round" strokeDasharray="190 702" />
-        <circle cx="200" cy="200" r="115" fill="none" stroke="#2b8a3e" strokeWidth="8" strokeLinecap="round" strokeDasharray="110 612" strokeDashoffset="-300" />
+        <circle cx="200" cy="200" r="142" fill="none" stroke="#40a028" strokeWidth="14" strokeLinecap="round" strokeDasharray="190 702" />
+        <circle cx="200" cy="200" r="115" fill="none" stroke="#40a028" strokeWidth="8" strokeLinecap="round" strokeDasharray="110 612" strokeDashoffset="-300" />
       </g>
       <circle cx="200" cy="200" r="84" fill="#f2f4ef" stroke="#dfe3dc" strokeWidth="2" />
       <g clipPath="url(#disc)">
         {[-60, -30, 0, 30, 60].map((v) => <line key={v} x1="110" x2="290" y1={200 + v} y2={200 + v} stroke="#e1e5de" />)}
-        {bars.map((h, i) => <rect key={i} x={122 + i * 19} y={282 - h * 1.7} width="13" height={h * 1.7} rx="2" fill={i % 3 === 0 ? '#2b8a3e' : i % 3 === 1 ? '#b8c2b6' : '#16231c'} opacity={i % 3 === 1 ? 0.8 : 0.9} />)}
+        {bars.map((h, i) => <rect key={i} x={122 + i * 19} y={282 - h * 1.7} width="13" height={h * 1.7} rx="2" fill={i % 3 === 0 ? '#40a028' : i % 3 === 1 ? '#b8c2b6' : '#111111'} opacity={i % 3 === 1 ? 0.8 : 0.9} />)}
       </g>
     </svg>
   )
@@ -62,7 +62,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
       </svg>
 
       <header className="lp-head">
-        <div className="lp-brand">EACOMM<span>.</span><b>CRM</b></div>
+        <div className="lp-brand"><img className="lp-logo" src={`${import.meta.env.BASE_URL}eacomm-mark.png`} alt="" width="40" height="40" />EACOMM<span>.</span><b>CRM</b></div>
       </header>
 
       <main className="lp-main">

@@ -5,7 +5,7 @@ import { formatDate, invoiceAmount } from './format.js'
 const amountFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const phpAmount = value => 'PHP ' + amountFormatter.format(Number(value ?? 0))
 const ascii = value => String(value ?? '').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?')
-const green = [31, 74, 55]
+const green = [31, 61, 27]
 
 export function buildInvoicePdf(invoice, status = invoice.status) {
   const pdf = new jsPDF({ unit: 'pt', format: 'a4' })

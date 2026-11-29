@@ -13,7 +13,17 @@ npm.cmd run dev
 
 Use `npm.cmd run lint` to check the code, `npm.cmd run build` to build into `dist/`, and `npm.cmd run preview` to preview the build locally.
 
-The dev server talks to the live Firebase project set in `src/firebase/config.js` (`crm-eacomm`, also the default in `.firebaserc`). `firebase.json` defines emulator ports (Auth 9099, Firestore 8080, Hosting 5000, UI), but the app does not connect to emulators on its own, so point `config.js` at a separate non-production project when testing billing or permissions.
+`npm.cmd run dev` talks to the live Firebase project set in `src/firebase/config.js` (`crm-eacomm`, also the default in `.firebaserc`).
+
+## Local emulators and security rules tests
+
+To work without touching live data, run the app against the Firebase Local Emulator Suite. It needs Java 11 or newer and the Firebase CLI (`npm.cmd install -g firebase-tools`). Everything uses the `demo-crm` project ID; Firebase never connects `demo-` projects to a real database. Ports are Auth 9099 and Firestore 8085 (8080 is often taken by other servers), set in `firebase.json`.
+
+1. `npm.cmd run emulators` starts the Auth and Firestore emulators. Leave it running; the Emulator UI link it prints shows the data.
+2. In a second terminal, `npm.cmd run seed:local` adds sample clients and deals plus two test accounts: `admin@eacomm.test` (administrator) and `rep@eacomm.test` (sales representative), both with the password `test-password-123`. Emulator data is cleared when the emulators stop, so seed again after each start.
+3. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts.
+
+`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, and shuts them down. The tests sign in as an administrator, two sales representatives, an inactive account, and a signed-out visitor, and check who can read and change clients, contacts, deals, milestones, invoices, and the invoice counter. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
 
 ## Firebase setup and access
 
@@ -35,9 +45,9 @@ The Firestore collections are `users`, `clients`, `deals`, `milestones`, `invoic
 - **Sign-in.** Email and password sign-in with show/hide password, a Caps Lock hint, and friendly Firebase error messages. **Forgot password?** sends a Firebase reset link without revealing whether the account exists. Each successful sign-in updates `last_login_at`. The "Open after sign-in" cards on the sign-in screen are a visual overview of the modules and do not change where you land.
 - **Account settings.** Change your password by confirming the current one, sign out, and set a profile photo (JPG, PNG, or WebP up to 10 MB, cropped to a 256 px JPEG with a preview before saving). The photo is stored only in the current browser for that user, so it does not follow the account to another device.
 - **Overview.** Shows active clients, open deals, open pipeline value, and outstanding invoices. A stage list filters the upcoming deals by close date (five at a time), and a **Needs attention** queue counts deals closing in the next 7 days, milestones ready to invoice, and overdue invoices, each linking to the right page. The header shows a Workspace ID badge, rendered as a 3D lanyard with `three` and loaded on demand. It falls back to a flat card when the browser requests reduced motion or the 3D scene cannot load.
-- **Clients & Contacts.** Search by company, industry, contact, or email. Each record holds company name, industry, primary contact, email, phone, TIN, business address, and a running **Total billed**. Administrators can archive clients, and archived clients are hidden from the list and from the deal form.
+- **Clients & Contacts.** Search by company, industry, or any contact's name, position, email, or phone. Each record holds company name, industry, TIN, business address, a running **Total billed**, and a list of contacts (name, position, email, phone), one of them marked **Primary**. Click a client's contact count to see every contact. Contacts are stored on the client as `contacts: [{ id, name, email, phone, position, is_primary }]`, and the primary contact is also copied to the older `primary_contact`, `email`, and `phone` fields. Clients saved before this change show their single contact as the primary one and move to the list the next time they are edited. Administrators can archive clients, and archived clients are hidden from the list and from the deal form.
 - **Sales Pipeline.** A drag-and-drop board with the stages Lead, Qualified, Proposal Sent, Closed Won, and Closed Lost. Add deals, edit them from the card, or drag them between columns. Moving a deal to Closed Won or Closed Lost sets its probability to 100% or 0% and stamps `closed_at`, and reopening it clears the stamp.
-- **Milestones.** Schedule payments against closed-won deals as a percentage of the deal value. The app checks the remaining percentage before saving, so a deal's schedule cannot exceed 100%. Switch a milestone between **Pending** and **Ready to Invoice** until it is linked to an invoice. **Invoiced** and **Paid** are set only by the billing flow.
+- **Milestones.** **Add new** opens the milestone schedule builder for a closed-won deal. Start from a quick split (30 / 40 / 30, 50 / 50, or 100%) or add rows yourself, each with a name, share, due date, and starting status, and see each peso amount as you type. Milestones the deal already has stay locked and count toward the total, and a split scales to fit whatever share is left. Save unlocks only when the schedule totals exactly 100%, and the last new row absorbs any centavo rounding so the amounts add up to the deal value. The whole schedule is saved in one batch, so a deal never ends up half-scheduled. Switch a milestone between **Pending** and **Ready to Invoice** until it is linked to an invoice. **Invoiced** and **Paid** are set only by the billing flow.
 - **Reports.** Revenue collected, closed-deal win rate, pipeline value, probability-weighted forecast, and outstanding totals, plus a sales-by-stage chart. The **Analytics** panel (also on Overview) has Sales pipeline, Billing, and Follow-ups topics. Each can generate an optional on-device summary of those aggregate figures in browsers that support the Summarizer API, and the figures are always available on their own.
 
 ## Billing and downloads
@@ -64,5 +74,5 @@ The Firestore collections are `users`, `clients`, `deals`, `milestones`, `invoic
 - `src/services/billing.js` contains the invoice transactions (create, mark sent, mark paid, void).
 - `src/lib/` has formatting and Manila date helpers, the PDF builders (`invoicePdf.js`), and profile photo processing.
 - `firestore.rules` is the source of truth for who can read and write each collection.
-- `CHANGES.md` lists earlier fixes and the features still not built, including multiple contacts per client, a Client 360 view, deal activity notes, a user-management screen, and automated tests.
+- `CHANGES.md` lists earlier fixes and the features still not built, including a Client 360 view, deal activity notes, a user-management screen, and end-to-end tests. `tests/` holds the security rules tests and the local seed script.
 - `WelcomePage.jsx` and `CrmWelcomeSection.jsx` are an alternate welcome layout that the app does not currently use. The live sign-in screen is `LoginPage.jsx`.
