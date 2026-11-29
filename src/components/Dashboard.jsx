@@ -1,8 +1,6 @@
 import { useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
-import { collection,addDoc,updateDoc,doc,onSnapshot,query,runTransaction,serverTimestamp,where,writeBatch } from 'firebase/firestore'
 import { DndContext, closestCenter, useDraggable, useDroppable } from '@dnd-kit/core'
 import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,Menu as MenuIcon } from 'lucide-react'
-import { db } from '../firebase/config'
 import DashboardOverview from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import GlobalSearch from './GlobalSearch.jsx'
@@ -14,6 +12,11 @@ import { buildWorkspaceAnalytics, formatWinRate, recordsStatus } from './workspa
 import { isOverdueInvoice, useWorkspaceDay } from './workspaceDates.js'
 import { formatDate as date, invoiceAmount, manilaToday, money } from '../lib/format.js'
 import * as billing from '../services/billing.js'
+import * as clientService from '../services/clients.js'
+import * as dealService from '../services/deals.js'
+import { STAGES } from '../services/deals.js'
+import { EDITABLE_STATUSES, changeMilestoneStatus, createSchedule } from '../services/milestones.js'
+import { subscribeToWorkspace } from '../services/workspace.js'
 import { dealsReport, invoicesReport, reportCsv } from '../lib/reports.js'
 import { buildReport } from '../lib/xlsx.js'
 import { contactSearchText, contactsOf } from '../lib/contacts.js'
@@ -22,13 +25,12 @@ import { scheduleProblems } from '../lib/milestoneSchedule.js'
 
 const nav=[['Overview',LayoutDashboard],['Clients & Contacts',Users],['Sales Pipeline',Kanban],['Milestones',Clock3],['Billing & Invoices',Receipt],['Reports',ChartNoAxesCombined],['Account settings',Settings]]
 const navGroups=[['Main menu',['Overview','Clients & Contacts','Sales Pipeline']],['Billing',['Milestones','Billing & Invoices','Reports']]]
-const stages=['Lead','Qualified','Proposal Sent','Closed Won','Closed Lost']
+const stages=STAGES
 const reportTotalsCollections = ['deals', 'invoices']
 const overviewCollections = ['clients', 'milestones', ...reportTotalsCollections]
 // Closed stages get a server timestamp the first time; reopening clears it.
-const stageClosedAt=(stage,existing)=>['Closed Won','Closed Lost'].includes(stage)?(existing?.stage===stage&&existing?.closed_at?existing.closed_at:serverTimestamp()):null
 const clean=(o)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v==='string'?v.trim():v]))
-const editableMilestoneStatuses = ['Pending', 'Ready to Invoice']
+const editableMilestoneStatuses = EDITABLE_STATUSES
 const invoiceStatuses = ['All', 'Draft', 'Sent', 'Overdue', 'Paid', 'Void']
 
 const initialsOf = name => name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
@@ -211,47 +213,19 @@ export default function Dashboard({profile,onLogout}){
  const admin=profile.role==='admin'
  const displayName = accountLabel(profile.full_name, profile.role)
  const roleLabel = admin ? 'Administrator' : 'Sales representative'
- useEffect(()=>{
-  function assignedRecords(name) {
-   const ref = collection(db, name)
-   return admin ? ref : query(ref, where('assigned_to', '==', profile.uid))
-  }
-  const sources = [
-   ['clients', setClients, collection(db, 'clients')],
-   ['deals', setDeals, assignedRecords('deals')],
-   ['milestones', setMilestones, assignedRecords('milestones')],
-   ['invoices', setInvoices, assignedRecords('invoices')],
-  ]
-  if(admin)sources.push(['users',setUsers,collection(db,'users')])
-  function recordSourceState(name, state) {
+ useEffect(() => {
+  const setters = { clients: setClients, deals: setDeals, milestones: setMilestones, invoices: setInvoices, users: setUsers }
+  const recordSourceState = (name, state) => {
    if (!overviewCollections.includes(name)) return
    setSourceStates(previous => previous[name] === state ? previous : { ...previous, [name]: state })
   }
-  let unsubscribeOwnedClients
-  const unsubs = sources.map(([name, setter, ref]) => {
-   const receive = snapshot => {
-    setter(snapshot.docs.map(record => ({...record.data(), id: record.id})))
-    recordSourceState(name, 'ready')
-   }
-   const fail = error => {
-    recordSourceState(name, 'error')
-    setNoticeTone('error')
-    setNotice(name + ': ' + error.message)
-   }
-   return onSnapshot(ref, receive, error => {
-    // Older published rules still limit reps to their own clients.
-    if (name === 'clients' && !admin && error.code === 'permission-denied') {
-     unsubscribeOwnedClients = onSnapshot(query(ref, where('owner_uid', '==', profile.uid)), receive, fail)
-    } else {
-     fail(error)
-    }
-   })
+  return subscribeToWorkspace({
+   isAdmin: admin,
+   uid: profile.uid,
+   onRecords: (name, records) => { setters[name](records); recordSourceState(name, 'ready') },
+   onError: (name, error) => { recordSourceState(name, 'error'); setNoticeTone('error'); setNotice(name + ': ' + error.message) },
   })
-  return () => {
-   unsubs.forEach(unsubscribe => unsubscribe())
-   unsubscribeOwnedClients?.()
-  }
- },[admin,profile.uid])
+ }, [admin, profile.uid])
  const visibleDeals=admin?deals:deals.filter(d=>d.assigned_to===profile.uid)
  const visibleClients=clients
  const visibleMilestones=admin?milestones:milestones.filter(m=>m.assigned_to===profile.uid)
@@ -285,9 +259,16 @@ export default function Dashboard({profile,onLogout}){
  useEffect(()=>()=>clearTimeout(noticeTimer.current),[])
  const notify=(t,tone='ok')=>{setNoticeTone(tone);setNotice(t);clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setNotice(''),tone==='error'?8000:5000)}
  const warn=t=>notify(t,'error')
- // Contacts are saved as a list; the primary one is also copied into the older
- // primary_contact / email / phone fields so existing screens and records keep working.
- async function saveClient(fields, contacts){const primary=contacts.find(c=>c.is_primary);const data=clean({...fields,contacts,primary_contact:primary?.name||'',email:primary?.email||'',phone:primary?.phone||'',updated_at:serverTimestamp()});try{if(editing)await updateDoc(doc(db,'clients',editing.id),data);else await addDoc(collection(db,'clients'),{...data,owner_uid:profile.uid,archived:false,total_billed_php:0,created_at:serverTimestamp()});setModal('');setEditing(null);notify('Client saved successfully.')}catch(e){warn(e.message)}}
+ async function saveClient(fields, contacts) {
+  try {
+   await clientService.saveClient({ id: editing?.id, fields, contacts, ownerUid: profile.uid })
+   setModal('')
+   setEditing(null)
+   notify('Client saved successfully.')
+  } catch (error) {
+   warn(error.message)
+  }
+ }
  async function saveDeal(event) {
   event.preventDefault()
   const form = new FormData(event.currentTarget)
@@ -305,14 +286,11 @@ export default function Dashboard({profile,onLogout}){
    expected_close: form.get('expected_close'),
    assigned_to: assignedTo,
    assignee_name: accountLabel(assignee?.full_name, assignee?.role) || displayName || '',
-   closed_at: stageClosedAt(form.get('stage'), editing),
-   updated_at: serverTimestamp(),
   })
   if (!Number.isFinite(data.value) || data.value < 0) { warn('Enter a valid deal value.'); return }
   if (!(data.probability >= 0 && data.probability <= 100)) { warn('Probability must be between 0 and 100.'); return }
   try {
-   if (editing) await updateDoc(doc(db, 'deals', editing.id), data)
-   else await addDoc(collection(db, 'deals'), { ...data, created_at: serverTimestamp() })
+   await dealService.saveDeal({ id: editing?.id, existing: editing, data })
    setModal('')
    setEditing(null)
    notify('Deal saved successfully.')
@@ -320,7 +298,16 @@ export default function Dashboard({profile,onLogout}){
    warn(error.message)
   }
  }
- async function moveDeal(id,stage){try{const current=visibleDeals.find(d=>d.id===id);await updateDoc(doc(db,'deals',id),{stage,probability:stage==='Closed Won'?100:stage==='Closed Lost'?0:(current?.probability??20),closed_at:stageClosedAt(stage,current),updated_at:serverTimestamp()});notify(`Deal moved to ${stage}.`)}catch(e){warn(e.message)}}
+ async function moveDeal(id, stage) {
+  const deal = visibleDeals.find(d => d.id === id)
+  if (!deal) return
+  try {
+   await dealService.moveDeal(deal, stage)
+   notify(`Deal moved to ${stage}.`)
+  } catch (error) {
+   warn(error.message)
+  }
+ }
  function openBillingModal(name) {
   setBillingError('')
   setModal(name)
@@ -365,25 +352,7 @@ export default function Dashboard({profile,onLogout}){
    return
   }
   await runBillingAction(async () => {
-   const batch = writeBatch(db)
-   for (const row of rows) {
-    batch.set(doc(collection(db, 'milestones')), {
-     deal_id: deal.id,
-     deal_title: deal.title,
-     client_id: deal.client_id,
-     client_name: deal.client_name,
-     assigned_to: deal.assigned_to,
-     name: row.name,
-     percentage: row.percentage,
-     amount: row.amount,
-     due_date: row.due_date,
-     status: row.status,
-     invoice_id: null,
-     created_at: serverTimestamp(),
-     updated_at: serverTimestamp(),
-    })
-   }
-   await batch.commit()
+   await createSchedule(deal, rows)
    setModal('')
    notify(rows.length === 1 ? 'Milestone created.' : `${rows.length} milestones created for ${deal.title}.`)
   }, setBillingError)
@@ -392,14 +361,7 @@ export default function Dashboard({profile,onLogout}){
  async function changeMilestone(milestone, status) {
   if (milestone.invoice_id || !editableMilestoneStatuses.includes(milestone.status) || !editableMilestoneStatuses.includes(status)) return
   await runBillingAction(async () => {
-   await runTransaction(db, async transaction => {
-    const ref = doc(db, 'milestones', milestone.id)
-    const record = (await transaction.get(ref)).data()
-    if (!record || record.invoice_id || !editableMilestoneStatuses.includes(record.status)) {
-     throw new Error('This milestone is already linked to an invoice or is closed.')
-    }
-    transaction.update(ref, { status, updated_at: serverTimestamp() })
-   })
+   await changeMilestoneStatus(milestone.id, status)
    notify('Milestone updated.')
   })
  }
@@ -445,7 +407,7 @@ export default function Dashboard({profile,onLogout}){
   })
  }
 
- async function archiveClient(c){if(!admin||!confirm(`Archive ${c.company_name}?`))return;try{await updateDoc(doc(db,'clients',c.id),{archived:true,updated_at:serverTimestamp()});notify('Client archived.')}catch(e){warn(e.message)}}
+ async function archiveClient(c){if(!admin||!confirm(`Archive ${c.company_name}?`))return;try{await clientService.archiveClient(c.id);notify('Client archived.')}catch(e){warn(e.message)}}
 
  function invoiceStatus(invoice) {
   return isOverdueInvoice(invoice, today) ? 'Overdue' : invoice.status

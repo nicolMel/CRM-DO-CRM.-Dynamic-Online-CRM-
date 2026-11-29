@@ -15,4 +15,4 @@ Fixed
 Still missing vs. the spec (not built)
 - Client 360 view; industry filter; pagination; restore archived.
 - Deal activity notes log; 60-day Kanban cap; user-management UI.
-- Playwright end-to-end tests and GitHub Actions CI. (Security rules tests are in tests/; run npm run test:rules.)
+- Playwright end-to-end tests. (Security rules tests are in tests/ and run in GitHub Actions on every pull request.)

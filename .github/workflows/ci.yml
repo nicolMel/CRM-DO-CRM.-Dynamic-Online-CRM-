@@ -1,0 +1,100 @@
+# Checks every pull request, and deploys to Firebase when main changes.
+#
+# check   lint, build, and the Firestore security rules tests (on the emulators, demo-crm
+#         project, no credentials needed). Runs on pull requests and on pushes to main.
+# deploy  publishes the website, firestore.rules, and indexes to the crm-eacomm project.
+#         Runs only on pushes to main, and only after check passes.
+#
+# One-time setup for deploy: add a repository secret named FIREBASE_SERVICE_ACCOUNT holding
+# the JSON key of a Firebase service account (see README, "Automatic checks and deploys").
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, build, and rules tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # The Firestore emulator runs on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Install the Firebase CLI
+        run: npm install --global firebase-tools@15
+
+      - name: Security rules tests
+        run: npm run test:rules
+
+  deploy:
+    name: Deploy to Firebase
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Never run two deploys at once; a newer push waits for the one in progress.
+    concurrency:
+      group: firebase-deploy
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://crm-eacomm.web.app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Install the Firebase CLI
+        run: npm install --global firebase-tools@15
+
+      - name: Deploy hosting, rules, and indexes
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::The FIREBASE_SERVICE_ACCOUNT secret is missing. See the README, 'Automatic checks and deploys'."
+            exit 1
+          fi
+          # Write the key outside the project folder so it can never be deployed or committed.
+          KEY_FILE="$RUNNER_TEMP/firebase-key.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$KEY_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$KEY_FILE"
+          firebase deploy --only hosting,firestore --project crm-eacomm --non-interactive
+          rm -f "$KEY_FILE"

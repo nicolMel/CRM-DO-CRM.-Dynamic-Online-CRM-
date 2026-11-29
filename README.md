@@ -25,6 +25,21 @@ To work without touching live data, run the app against the Firebase Local Emula
 
 `npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, and shuts them down. The tests sign in as an administrator, two sales representatives, an inactive account, and a signed-out visitor, and check who can read and change clients, contacts, deals, milestones, invoices, and the invoice counter. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
 
+## Automatic checks and deploys
+
+GitHub Actions runs `.github/workflows/ci.yml`:
+
+- **Every pull request to `main`** (and every push to `main`): installs dependencies, runs lint, builds the app, and runs the security rules tests on the emulators. The result shows as a check on the pull request.
+- **Every push to `main`**, only after those checks pass: deploys the website, `firestore.rules`, and `firestore.indexes.json` to the `crm-eacomm` project. Merging a pull request counts as a push.
+
+The deploy step needs a service account key, added once as a repository secret:
+
+1. In the Firebase console, open the `crm-eacomm` project, then **Project settings → Service accounts → Generate new private key**. A JSON file downloads.
+2. On GitHub, open the repository's **Settings → Secrets and variables → Actions → New repository secret**. Name it `FIREBASE_SERVICE_ACCOUNT` and paste the whole contents of the JSON file.
+3. Delete the downloaded file afterwards. Never commit it: it grants admin access to the Firebase project.
+
+Without the secret, pull request checks still run; only the deploy fails, with a message pointing here. You can also run the workflow by hand from the repository's **Actions** tab (**CI → Run workflow**).
+
 ## Firebase setup and access
 
 1. Configure the Firebase web app in `src/firebase/config.js`. Enable Email/Password sign-in in Firebase Authentication and create a Cloud Firestore database.
@@ -70,8 +85,9 @@ The Firestore collections are `users`, `clients`, `deals`, `milestones`, `invoic
 ## Project layout
 
 - `src/App.jsx` handles authentication and the profile check, then renders either `LoginPage` or `Dashboard`.
-- `src/components/Dashboard.jsx` holds the workspace pages, forms, live Firestore listeners, and exports. Overview, analytics, account settings, and the Workspace ID have their own components alongside it.
-- `src/services/billing.js` contains the invoice transactions (create, mark sent, mark paid, void).
+- `src/components/Dashboard.jsx` holds the workspace pages, forms, and exports; its data comes from `src/services/`. Overview, analytics, account settings, and the Workspace ID have their own components alongside it.
+- `src/services/` holds every Firestore read and write: `workspace.js` (live listeners, scoped by role), `clients.js`, `deals.js`, `milestones.js`, and `billing.js` (the invoice transactions: create, mark sent, mark paid, void). Components call these instead of Firestore directly.
+- `src/types.js` documents every record (users, clients, contacts, deals, milestones, invoices, counters) as JSDoc types. The project is JavaScript, so these stand in for TypeScript interfaces; VS Code uses them for autocomplete.
 - `src/lib/` has formatting and Manila date helpers, the PDF builders (`invoicePdf.js`), and profile photo processing.
 - `firestore.rules` is the source of truth for who can read and write each collection.
 - `CHANGES.md` lists earlier fixes and the features still not built, including a Client 360 view, deal activity notes, a user-management screen, and end-to-end tests. `tests/` holds the security rules tests and the local seed script.
