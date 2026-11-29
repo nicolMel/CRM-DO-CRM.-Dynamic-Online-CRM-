@@ -13,16 +13,16 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
   return (
     <Fragment>
       <tr data-open={open || undefined}>
-        <td>
+        <td data-label="Company">
           <span className="company-cell">
             <InitialsBadge name={client.company_name} />
             <span><b>{client.company_name}</b><small>{client.address || 'No address on file'}</small></span>
           </span>
         </td>
-        <td>{client.industry ? <span className="industry-tag">{client.industry}</span> : <span className="muted-text">—</span>}</td>
-        <td>{primary?.name || '—'}{primary?.position && <small>{primary.position}</small>}</td>
-        <td>{primary?.email || '—'}<small>{primary?.phone || ''}</small></td>
-        <td>
+        <td data-label="Industry">{client.industry ? <span className="industry-tag">{client.industry}</span> : <span className="muted-text">—</span>}</td>
+        <td data-label="Primary contact">{primary?.name || '—'}{primary?.position && <small>{primary.position}</small>}</td>
+        <td data-label="Email / Phone">{primary?.email || '—'}<small>{primary?.phone || ''}</small></td>
+        <td data-label="Contacts">
           {contacts.length ? (
             <button type="button" className="contacts-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
               {contacts.length} {contacts.length === 1 ? 'contact' : 'contacts'}
@@ -30,9 +30,9 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
             </button>
           ) : <span className="muted-text">None</span>}
         </td>
-        <td>{formatMoney(client.total_billed_php)}</td>
-        <td>{status}</td>
-        <td>
+        <td data-label="Total billed">{formatMoney(client.total_billed_php)}</td>
+        <td data-label="Status">{status}</td>
+        <td data-label="Actions" className="row-actions">
           <button className="icon-btn" title="Edit" aria-label={`Edit ${client.company_name}`} onClick={onEdit}><Pencil size={15} /></button>
           {canArchive && <button className="icon-btn" title="Archive" aria-label={`Archive ${client.company_name}`} onClick={onArchive}><Archive size={15} /></button>}
         </td>

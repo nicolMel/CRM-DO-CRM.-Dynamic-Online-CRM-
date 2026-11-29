@@ -6,9 +6,9 @@ import { PRESETS, newRow, presetRows, rowAmounts, scheduleProblems, scheduledPer
  * Builds a deal's whole payment schedule at once. Saved milestones stay locked and count
  * toward the total; Save only unlocks when everything adds up to exactly 100%.
  */
-export default function MilestoneScheduleForm({ deals, milestonesFor, formatMoney, formatDate, busy, error, onSave, onCancel }) {
-  const [dealId, setDealId] = useState('')
-  const [rows, setRows] = useState([])
+export default function MilestoneScheduleForm({ deals, milestonesFor, formatMoney, formatDate, busy, error, onSave, onCancel, initialDealId = '' }) {
+  const [dealId, setDealId] = useState(initialDealId)
+  const [rows, setRows] = useState(() => (initialDealId ? presetRows(PRESETS[0], milestonesFor(initialDealId)) : []))
   const [showProblems, setShowProblems] = useState(false)
   const totalId = useId()
 

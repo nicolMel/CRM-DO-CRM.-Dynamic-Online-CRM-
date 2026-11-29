@@ -371,3 +371,38 @@
 .chart[data-empty] { min-height: 120px; }
 .chart[data-empty] .axis span { visibility: hidden; }
 .loading { display: grid; gap: 16px; }
+
+/* ---------- Work first: compact welcome, Needs attention to-do list ---------- */
+.idToggle { min-height: 36px; padding: 0 6px; color: var(--muted); font-size: var(--text-detail); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.idToggle:hover { color: var(--ink); }
+/* Without the ID card the welcome is a single slim bar: greeting left, actions right. */
+.welcome[data-compact] { padding-block: 0; }
+.welcome[data-compact] .welcomeCopy { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; padding-block: 16px; }
+.welcome[data-compact] .welcomeCopy h1 { font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
+.welcome[data-compact] .welcomeCopy > p { margin: 0; }
+.welcome[data-compact] .welcomeActions { margin: 0 0 0 auto; }
+.workRow { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.75fr); }
+.attention { border-color: #2f652933; }
+.todo { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.todoItem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); text-align: start; transition: background-color .15s, border-color .15s; }
+.todoItem:hover { border-color: var(--panel-line); background: var(--soft); color: var(--ink); }
+.todoDot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+.todoItem[data-tone="alert"] .todoDot { background: var(--red); box-shadow: 0 0 0 4px var(--red-tint); }
+.todoItem[data-tone="warn"] .todoDot { background: var(--amber); }
+.todoItem[data-tone="alert"] strong { color: var(--red-ink); }
+.allClear { display: flex; align-items: center; gap: 10px; margin: 0; padding: 18px 14px; border-radius: 12px; background: var(--green-tint); color: var(--green); font-weight: 600; }
+.dealRow { cursor: pointer; }
+.dealRow:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+@media (max-width: 1100px) {
+  .workRow { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .welcome[data-compact] { display: block; padding: 0 16px; }
+  .welcome[data-compact] .welcomeCopy { display: grid; gap: 4px; padding-block: 16px; }
+  .welcome[data-compact] .welcomeActions { margin: 10px 0 0; grid-template-columns: 1fr 1fr; }
+  .welcome[data-compact] .idToggle { grid-column: 1 / -1; justify-self: center; }
+}
+
+@media (max-width: 700px) {
+  .welcomeActions .idToggle { grid-column: 1 / -1; justify-self: center; }
+}
