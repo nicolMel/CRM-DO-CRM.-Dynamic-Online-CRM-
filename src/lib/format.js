@@ -22,7 +22,7 @@ export function formatDate(value) {
   if (dateOnly && !isDateOnly(value)) return '—'
   const date = value?.toDate?.() ?? new Date(value)
   if (!Number.isFinite(date.getTime())) return '—'
-  return date.toLocaleDateString('en-PH', { timeZone: dateOnly ? 'UTC' : MANILA })
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: dateOnly ? 'UTC' : MANILA })
 }
 
 export function manilaToday(now = new Date()) {

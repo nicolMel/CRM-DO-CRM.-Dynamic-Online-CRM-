@@ -1,12 +1,13 @@
 import { useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
-import { DndContext, closestCenter, useDraggable, useDroppable } from '@dnd-kit/core'
+import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,Menu as MenuIcon } from 'lucide-react'
-import DashboardOverview from './DashboardOverview.jsx'
+import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import GlobalSearch from './GlobalSearch.jsx'
 import ClientForm from './ClientForm.jsx'
 import ClientRow from './ClientRow.jsx'
 import MilestoneScheduleForm from './MilestoneScheduleForm.jsx'
+import DealDrawer from './DealDrawer.jsx'
 import WorkspaceAnalytics from './WorkspaceAnalytics.jsx'
 import { buildWorkspaceAnalytics, formatWinRate, recordsStatus } from './workspaceAnalytics.js'
 import { isOverdueInvoice, useWorkspaceDay } from './workspaceDates.js'
@@ -20,7 +21,8 @@ import { subscribeToWorkspace } from '../services/workspace.js'
 import { dealsReport, invoicesReport, reportCsv } from '../lib/reports.js'
 import { buildReport } from '../lib/xlsx.js'
 import { contactSearchText, contactsOf } from '../lib/contacts.js'
-import { PageHeader, EmptyState, SkeletonRows, SkeletonBlock, SplitBar, DueChip, InitialsBadge } from './ui.jsx'
+import { PageHeader, EmptyState, SkeletonRows, SkeletonBlock, SplitBar, DueChip, InitialsBadge, ConfirmDialog, Pager } from './ui.jsx'
+import usePagination from './usePagination.js'
 import { scheduleProblems } from '../lib/milestoneSchedule.js'
 
 const nav=[['Overview',LayoutDashboard],['Clients & Contacts',Users],['Sales Pipeline',Kanban],['Milestones',Clock3],['Billing & Invoices',Receipt],['Reports',ChartNoAxesCombined],['Account settings',Settings]]
@@ -35,20 +37,24 @@ const invoiceStatuses = ['All', 'Draft', 'Sent', 'Overdue', 'Paid', 'Void']
 
 const initialsOf = name => name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
 function accountLabel(name, role) {
- const legacyAdminName = /^\s*(?:BU\s+Polangui\s+)?CSD\s*$/i.test(name ?? '')
- return role === 'admin' || legacyAdminName ? 'Admin' : name
+ const trimmed = String(name ?? '').trim()
+ // The old shared administrator account was named after its office; show it as Admin.
+ if (/^(?:BU\s+Polangui\s+)?CSD$/i.test(trimmed)) return 'Admin'
+ return trimmed || (role === 'admin' ? 'Admin' : '')
 }
 
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Modal({title,onClose,children}){return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><section className="modal"><header><h3>{title}</h3><button className="icon-btn" onClick={onClose}><X size={18}/></button></header>{children}</section></div>}
 const OPEN_STAGES = ['Lead', 'Qualified', 'Proposal Sent']
 
-function DraggableDeal({ deal, today, onEdit }) {
+function DraggableDeal({ deal, today, onEdit, onOpen, onMove }) {
  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: deal.id })
  const owner = accountLabel(deal.assignee_name) || 'Unassigned'
  const probability = Math.min(100, Math.max(0, Number(deal.probability) || 0))
  return (
   <article ref={setNodeRef} {...listeners} {...attributes} className={'deal-card ' + (isDragging ? 'dragging' : '')}
+   aria-label={`${deal.title}: open details`}
+   onClick={() => onOpen(deal)} onKeyDown={event => { if (event.key === 'Enter') onOpen(deal) }}
    style={transform ? { transform: `translate3d(${transform.x}px,${transform.y}px,0)` } : undefined}>
    <b>{deal.title}</b>
    <small>{deal.client_name || 'No client linked'}</small>
@@ -63,18 +69,25 @@ function DraggableDeal({ deal, today, onEdit }) {
      ? <DueChip value={deal.expected_close} today={today} label="Closes" lateLabel="past close date" />
      : <small>{deal.expected_close ? `Close ${date(deal.expected_close)}` : 'No close date'}</small>}
    </div>
-   <button type="button" className="small-action deal-edit" aria-label={`Edit ${deal.title}`} onPointerDown={e => e.stopPropagation()} onClick={() => onEdit(deal)}><Pencil size={13} /> Edit</button>
+   <div className="deal-card-actions" onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+    <button type="button" className="small-action deal-edit" aria-label={`Edit ${deal.title}`} onClick={() => onEdit(deal)}><Pencil size={13} /> Edit</button>
+    {/* Touch screens: move without dragging. */}
+    <select className="deal-move" aria-label={`Move ${deal.title} to another stage`} value="" onChange={e => e.target.value && onMove(deal.id, e.target.value)}>
+     <option value="">Move to…</option>
+     {stages.filter(s => s !== deal.stage).map(s => <option key={s} value={s}>{s}</option>)}
+    </select>
+   </div>
   </article>
  )
 }
 
-function StageColumn({ stage, deals, today, onEdit }) {
+function StageColumn({ stage, deals, today, onEdit, onOpen, onMove, active }) {
  const { setNodeRef, isOver } = useDroppable({ id: stage })
  const total = deals.reduce((sum, deal) => sum + (Number(deal.value) || 0), 0)
  return (
-  <section ref={setNodeRef} className={isOver ? 'stage-column drop-over' : 'stage-column'} data-stage={stage}>
+  <section ref={setNodeRef} className={isOver ? 'stage-column drop-over' : 'stage-column'} data-stage={stage} data-active={active || undefined}>
    <div className="stage-heading"><b>{stage}</b><span>{deals.length}</span><small className="stage-total">{money(total)}</small></div>
-   {deals.map(deal => <DraggableDeal key={deal.id} deal={deal} today={today} onEdit={onEdit} />)}
+   {deals.map(deal => <DraggableDeal key={deal.id} deal={deal} today={today} onEdit={onEdit} onOpen={onOpen} onMove={onMove} />)}
    {!deals.length && <div className="drop-hint">Drop deal here</div>}
   </section>
  )
@@ -203,6 +216,14 @@ export default function Dashboard({profile,onLogout}){
  const [search,setSearch]=useState(''),[modal,setModal]=useState(''),[editing,setEditing]=useState(null),[notice,setNotice]=useState(''),[noticeTone,setNoticeTone]=useState('ok'),[mobileNav,setMobileNav]=useState(false)
  const [collapsed, setCollapsed] = useState(() => { try { return window.localStorage.getItem('eacomm-crm:sidebar') === 'collapsed' } catch { return false } })
  const [signingOut, setSigningOut] = useState(false)
+ const [noticeAction, setNoticeAction] = useState(null)
+ const [drawerDealId, setDrawerDealId] = useState(null)
+ const [schedulePreset, setSchedulePreset] = useState('')
+ const [invoicePreset, setInvoicePreset] = useState('')
+ const [boardStage, setBoardStage] = useState('Lead')
+ // A short drag distance lets a plain click open the deal instead of starting a drag.
+ const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+ const [confirmAsk, setConfirmAsk] = useState(null)
  const [sourceStates, setSourceStates] = useState({})
  const [billingBusy, setBillingBusy] = useState(false)
  const [billingError, setBillingError] = useState('')
@@ -257,7 +278,11 @@ export default function Dashboard({profile,onLogout}){
  const filtered=useMemo(()=>visibleClients.filter(c=>`${c.company_name} ${c.industry} ${contactSearchText(c)}`.toLowerCase().includes(search.toLowerCase())),[visibleClients,search])
  const noticeTimer=useRef(null)
  useEffect(()=>()=>clearTimeout(noticeTimer.current),[])
- const notify=(t,tone='ok')=>{setNoticeTone(tone);setNotice(t);clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setNotice(''),tone==='error'?8000:5000)}
+ // A message may carry one action (for example Undo); messages with an action stay a little longer.
+ const notify=(t,tone='ok',action=null)=>{setNoticeTone(tone);setNoticeAction(action);setNotice(t);clearTimeout(noticeTimer.current);noticeTimer.current=setTimeout(()=>setNotice(''),tone==='error'||action?8000:5000)}
+ // Styled replacement for window.confirm: resolves true when confirmed.
+ const askConfirm = options => new Promise(resolve => setConfirmAsk({ ...options, resolve }))
+ function answerConfirm(value) { confirmAsk?.resolve(value); setConfirmAsk(null) }
  const warn=t=>notify(t,'error')
  async function saveClient(fields, contacts) {
   try {
@@ -300,14 +325,24 @@ export default function Dashboard({profile,onLogout}){
  }
  async function moveDeal(id, stage) {
   const deal = visibleDeals.find(d => d.id === id)
-  if (!deal) return
+  if (!deal || deal.stage === stage) return
   try {
    await dealService.moveDeal(deal, stage)
-   notify(`Deal moved to ${stage}.`)
+   // Undo puts the deal back exactly as it was: stage, probability, and closed date.
+   notify(`${deal.title} moved to ${stage}.`, 'ok', {
+    label: 'Undo',
+    run: async () => {
+     await dealService.restoreStage(deal)
+     notify(`${deal.title} moved back to ${deal.stage}.`)
+    },
+   })
   } catch (error) {
    warn(error.message)
   }
  }
+ function openDeal(deal) { setDrawerDealId(deal.id) }
+ const drawerDeal = drawerDealId ? visibleDeals.find(d => d.id === drawerDealId) : null
+
  function openBillingModal(name) {
   setBillingError('')
   setModal(name)
@@ -315,6 +350,8 @@ export default function Dashboard({profile,onLogout}){
 
  function closeBillingModal() {
   if (billingPending.current) return
+  setSchedulePreset('')
+  setInvoicePreset('')
   setModal('')
   setPaymentInvoice(null)
  }
@@ -400,14 +437,41 @@ export default function Dashboard({profile,onLogout}){
  }
 
  async function voidInvoice(invoice) {
-  if (!admin || billingPending.current || !confirm(`Void invoice ${invoice.invoice_number}? Its milestone will return to Ready to Invoice.`)) return
+  if (!admin || billingPending.current) return
+  const confirmed = await askConfirm({
+   title: `Void invoice ${invoice.invoice_number}?`,
+   body: 'The invoice is kept for the record but can no longer be paid, and its milestone returns to Ready to Invoice. This cannot be undone.',
+   confirmLabel: 'Void invoice',
+   danger: true,
+  })
+  if (!confirmed) return
   await runBillingAction(async () => {
    await billing.voidInvoice({ invoice })
    notify(`Invoice ${invoice.invoice_number} voided.`)
   })
  }
 
- async function archiveClient(c){if(!admin||!confirm(`Archive ${c.company_name}?`))return;try{await clientService.archiveClient(c.id);notify('Client archived.')}catch(e){warn(e.message)}}
+ async function archiveClient(client) {
+  if (!admin) return
+  const confirmed = await askConfirm({
+   title: `Archive ${client.company_name}?`,
+   body: 'The client is hidden from the directory and the deal form. Its deals, milestones, and invoices stay, and you can undo this right after.',
+   confirmLabel: 'Archive client',
+  })
+  if (!confirmed) return
+  try {
+   await clientService.archiveClient(client.id)
+   notify(`${client.company_name} archived.`, 'ok', {
+    label: 'Undo',
+    run: async () => {
+     await clientService.restoreClient(client.id)
+     notify(`${client.company_name} restored.`)
+    },
+   })
+  } catch (error) {
+   warn(error.message)
+  }
+ }
 
  function invoiceStatus(invoice) {
   return isOverdueInvoice(invoice, today) ? 'Overdue' : invoice.status
@@ -419,7 +483,23 @@ export default function Dashboard({profile,onLogout}){
    downloadInvoicePdf(inv, invoiceStatus(inv))
   }catch(error){warn('Could not create the PDF: '+error.message)}
  }
+ // Reports: top clients by billed total, and each rep's pipeline (administrators).
+ const topClients = visibleClients.filter(c => !c.archived && Number(c.total_billed_php) > 0)
+  .sort((a, b) => Number(b.total_billed_php) - Number(a.total_billed_php)).slice(0, 5)
+ const teamStats = Object.values(visibleDeals.reduce((groups, deal) => {
+  const key = deal.assigned_to || 'unassigned'
+  const row = groups[key] ??= { key, name: accountLabel(deal.assignee_name) || 'Unassigned', open: 0, openValue: 0, won: 0, wonValue: 0, lost: 0 }
+  const value = Number(deal.value) || 0
+  if (deal.stage === 'Closed Won') { row.won += 1; row.wonValue += value }
+  else if (deal.stage === 'Closed Lost') row.lost += 1
+  else { row.open += 1; row.openValue += value }
+  return groups
+ }, {})).sort((a, b) => (b.wonValue + b.openValue) - (a.wonValue + a.openValue))
+ const activeFilteredClients = filtered.filter(c => !c.archived)
+ const clientPager = usePagination(activeFilteredClients, 15)
+ const milestonePager = usePagination(visibleMilestones, 15)
  const shownInvoices = invoiceFilter === 'All' ? visibleInvoices : visibleInvoices.filter(inv => invoiceStatus(inv) === invoiceFilter)
+ const invoicePager = usePagination(shownInvoices, 15)
  const overviewSourceStatus = recordsStatus(overviewCollections, sourceStates)
  const reportTotalsReady = recordsStatus(reportTotalsCollections, sourceStates) === 'ready'
 
@@ -534,7 +614,7 @@ export default function Dashboard({profile,onLogout}){
    <button className="icon-btn mobile-menu" type="button" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}><MenuIcon size={20} /></button>
    <GlobalSearch clients={visibleClients.filter(c => !c.archived)} deals={visibleDeals} invoices={visibleInvoices} formatMoney={money}
     onClient={client => { setSearch(client.company_name || ''); navigateTo('Clients & Contacts') }}
-    onDeal={deal => { navigateTo('Sales Pipeline'); setEditing(deal); setModal('deal') }}
+    onDeal={deal => openDeal(deal)}
     onInvoice={() => { setInvoiceFilter('All'); navigateTo('Billing & Invoices') }} />
    <button type="button" className="topbar-user" onClick={() => navigateTo('Account settings')} aria-label={`Account settings for ${displayName}`}>
     <span className="topbar-avatar" aria-hidden="true">{profilePhoto ? <img src={profilePhoto} alt="" /> : initialsOf(displayName)}</span>
@@ -547,6 +627,7 @@ export default function Dashboard({profile,onLogout}){
   {notice && <div className="toast" key={notice} data-tone={noticeTone}>
    {noticeTone === "error" ? <CircleAlert size={18} aria-hidden="true" /> : <CheckCircle2 size={18} aria-hidden="true" />}
    <span>{notice}</span>
+   {noticeAction && <button type="button" className="toast-action" onClick={() => { const { run } = noticeAction; clearTimeout(noticeTimer.current); setNotice(''); run().catch(error => warn(error.message)) }}>{noticeAction.label}</button>}
    <button type="button" className="icon-btn" aria-label="Dismiss message" onClick={() => { clearTimeout(noticeTimer.current); setNotice('') }}><X size={16} /></button>
   </div>}
  </div>
@@ -562,6 +643,7 @@ export default function Dashboard({profile,onLogout}){
     clientCount: visibleClients.filter(client => !client.archived).length,
     invoices: visibleInvoices,
     deals: visibleDeals,
+    milestones: visibleMilestones,
    }}
    analytics={analytics}
    sourceStatus={overviewSourceStatus}
@@ -571,17 +653,18 @@ export default function Dashboard({profile,onLogout}){
    todayLabel={new Date(today * 86400000).toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}
    onNavigate={navigateTo}
    onAddDeal={openNewDeal}
+   onOpenDeal={openDeal}
   />
  )}
- {page==='Clients & Contacts'&&<><PageHeader title="Clients & Contacts" sub="Company records and the people you work with." figures={clientFigures} action={()=>{setEditing(null);setModal('client')}} actionLabel="Add client"/><div className="toolbar"><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients, contacts, email…" value={search} onChange={e=>setSearch(e.target.value)}/></div></div><div className="table-wrap"><table><thead><tr><th>Company</th><th>Industry</th><th>Primary contact</th><th>Email / Phone</th><th>Contacts</th><th>Total billed</th><th>Status</th><th>Actions</th></tr></thead><tbody>{sourceStates.clients!=='ready'?<SkeletonRows rows={4} columns={8}/>:filtered.filter(c=>!c.archived).map(c=><ClientRow key={c.id} client={c} columns={8} formatMoney={money} canArchive={admin} status={<Status value="Active"/>} onEdit={()=>{setEditing(c);setModal('client')}} onArchive={()=>archiveClient(c)}/>)}</tbody></table>{sourceStates.clients==='ready'&&!filtered.filter(c=>!c.archived).length&&(search
+ {page==='Clients & Contacts'&&<><PageHeader title="Clients & Contacts" sub="Company records and the people you work with." figures={clientFigures} action={()=>{setEditing(null);setModal('client')}} actionLabel="Add client"/><div className="toolbar"><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients, contacts, email…" value={search} onChange={e=>setSearch(e.target.value)}/></div></div><div className="table-wrap"><table><thead><tr><th>Company</th><th>Industry</th><th>Primary contact</th><th>Email / Phone</th><th>Contacts</th><th>Total billed</th><th>Status</th><th>Actions</th></tr></thead><tbody>{sourceStates.clients!=='ready'?<SkeletonRows rows={4} columns={8}/>:clientPager.items.map(c=><ClientRow key={c.id} client={c} columns={8} formatMoney={money} canArchive={admin} status={<Status value="Active"/>} onEdit={()=>{setEditing(c);setModal('client')}} onArchive={()=>archiveClient(c)}/>)}</tbody></table><Pager pager={clientPager} label="clients"/>{sourceStates.clients==='ready'&&!filtered.filter(c=>!c.archived).length&&(search
  ?<EmptyState icon={Search} title="No clients match your search" text={`Nothing matches “${search}”. Try a company name, contact, or email.`}/>
  :<EmptyState icon={Users} title="No clients yet" text="Add your first client to start tracking contacts, deals, and billing." actionLabel="Add client" onAction={()=>{setEditing(null);setModal('client')}}/>)}</div></>}
- {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><DndContext collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}><div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}}/>)}</div></DndContext><p className="hint">Drag a deal card into another column to update its stage.</p></>}
- {page==='Milestones'&&<><PageHeader title="Milestones" sub="Payment schedules for closed-won deals, from pending to paid." action={()=>openBillingModal('milestone')} actionLabel="Schedule milestones"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to invoice" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Invoiced" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{dealProgress.length>0&&<section className="panel progress-panel"><header><div><b>Payment progress by deal</b><small>Share of each deal's schedule that is paid, invoiced, or still open</small></div></header><ul className="deal-progress">{dealProgress.map(g=><li key={g.id}><span className="deal-progress-name"><b>{g.title}</b><small>{g.client}</small></span><SplitBar label={`${g.title}: ${g.paid}% paid, ${g.invoiced}% invoiced, ${g.open}% open`} format={v=>`${Math.round(v*100)/100}%`} segments={[{label:'Paid',value:g.paid,color:'var(--green)'},{label:'Invoiced',value:g.invoiced,color:'var(--stage-qualified)'},{label:'Open',value:g.open,color:'#dfe5e0'}]}/></li>)}</ul></section>}<div className="table-wrap"><table><thead><tr><th>Milestone</th><th>Client / Deal</th><th>Share</th><th>Amount</th><th>Due date</th><th>Status</th></tr></thead><tbody>{visibleMilestones.map(m=><tr key={m.id}><td><b>{m.name}</b></td><td>{m.client_name}<small>{m.deal_title}</small></td><td className="num">{m.percentage}%</td><td className="num">{money(m.amount)}</td><td>{date(m.due_date)}</td><td>{/* Editable rows change status in place; the rest just show it. */}{editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
+ {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div><DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}><div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>)}</div></DndContext><p className="hint">Click a deal to see its billing and next step. Drag a card to another column to change its stage.</p></>}
+ {page==='Milestones'&&<><PageHeader title="Milestones" sub="Payment schedules for closed-won deals, from pending to paid." action={()=>openBillingModal('milestone')} actionLabel="Schedule milestones"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to invoice" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Invoiced" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{dealProgress.length>0&&<section className="panel progress-panel"><header><div><b>Payment progress by deal</b><small>Share of each deal's schedule that is paid, invoiced, or still open</small></div></header><ul className="deal-progress">{dealProgress.map(g=><li key={g.id}><span className="deal-progress-name"><b>{g.title}</b><small>{g.client}</small></span><SplitBar label={`${g.title}: ${g.paid}% paid, ${g.invoiced}% invoiced, ${g.open}% open`} format={v=>`${Math.round(v*100)/100}%`} segments={[{label:'Paid',value:g.paid,color:'var(--green)'},{label:'Invoiced',value:g.invoiced,color:'var(--stage-qualified)'},{label:'Open',value:g.open,color:'#dfe5e0'}]}/></li>)}</ul></section>}<div className="table-wrap"><table><thead><tr><th>Milestone</th><th>Client / Deal</th><th>Share</th><th>Amount</th><th>Due date</th><th>Status</th></tr></thead><tbody>{milestonePager.items.map(m=><tr key={m.id}><td data-label="Milestone"><b>{m.name}</b></td><td data-label="Client / Deal">{m.client_name}<small>{m.deal_title}</small></td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num">{money(m.amount)}</td><td data-label="Due date">{date(m.due_date)}</td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
    ? <select className="status-select" data-tone={m.status==='Ready to Invoice'?'positive':'neutral'} aria-label={`Status for ${m.name}`} value={m.status} disabled={billingBusy} onChange={event=>changeMilestone(m,event.target.value)}>
       {editableMilestoneStatuses.map(status => <option key={status}>{status}</option>)}
      </select>
-   : <Status value={m.status}/>}</td></tr>)}</tbody></table>{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestones scheduled" text="When a deal is closed won, schedule its payments here (for example 30 / 40 / 30)." actionLabel="Schedule milestones" onAction={()=>openBillingModal('milestone')}/>}</div></>}
+   : <Status value={m.status}/>}</td></tr>)}</tbody></table><Pager pager={milestonePager} label="milestones"/>{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestones scheduled" text="When a deal is closed won, schedule its payments here (for example 30 / 40 / 30)." actionLabel="Schedule milestones" onAction={()=>openBillingModal('milestone')}/>}</div></>}
  {page === 'Billing & Invoices' && (
   <>
    <PageHeader title="Billing & Invoices" sub="Invoices, collections, and what is still owed." action={() => openBillingModal('invoice')} actionLabel="Create invoice" />
@@ -617,15 +700,15 @@ export default function Dashboard({profile,onLogout}){
     <table>
      <thead><tr><th>Invoice</th><th>Client / Project</th><th>Issue date</th><th>Due date</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
      <tbody>
-      {shownInvoices.map(invoice => (
+      {invoicePager.items.map(invoice => (
        <tr key={invoice.id}>
-        <td><b>{invoice.invoice_number}</b></td>
-        <td>{invoice.client_name}<small>{invoice.deal_title ?? invoice.project}</small></td>
-        <td>{date(invoice.issue_date)}</td>
-        <td>{date(invoice.due_date)}{invoice.status === 'Sent' && <small><DueChip value={invoice.due_date} today={today} /></small>}</td>
-        <td>{money(invoiceAmount(invoice))}</td>
-        <td><Status value={invoiceStatus(invoice)} /></td>
-        <td>
+        <td data-label="Invoice"><b>{invoice.invoice_number}</b></td>
+        <td data-label="Client / Project">{invoice.client_name}<small>{invoice.deal_title ?? invoice.project}</small></td>
+        <td data-label="Issue date">{date(invoice.issue_date)}</td>
+        <td data-label="Due date">{date(invoice.due_date)}{invoice.status === 'Sent' && <small><DueChip value={invoice.due_date} today={today} /></small>}</td>
+        <td data-label="Amount">{money(invoiceAmount(invoice))}</td>
+        <td data-label="Status"><Status value={invoiceStatus(invoice)} /></td>
+        <td data-label="Actions" className="row-actions">
          <button className="icon-btn" type="button" title="Download PDF" aria-label={`Download PDF for ${invoice.invoice_number}`} onClick={() => downloadInvoice(invoice)}><FileDown size={16} /></button>
          {invoice.status === 'Draft' && <button className="small-action" type="button" disabled={billingBusy} onClick={() => sendInvoice(invoice)}>Mark sent</button>}
          {admin && invoice.status === 'Sent' && <button className="small-action" type="button" disabled={billingBusy} onClick={() => { setPaymentInvoice(invoice); openBillingModal('payment') }}>Mark paid</button>}
@@ -635,6 +718,7 @@ export default function Dashboard({profile,onLogout}){
       ))}
      </tbody>
     </table>
+    <Pager pager={invoicePager} label="invoices" />
     {!shownInvoices.length && (visibleInvoices.length
      ? <EmptyState icon={Receipt} title={`No ${invoiceFilter.toLowerCase()} invoices`} text="Try another status filter." />
      : <EmptyState icon={Receipt} title="No invoices yet" text="Create an invoice from a milestone that is ready to invoice." actionLabel="Create invoice" onAction={() => openBillingModal('invoice')} />)}
@@ -652,7 +736,8 @@ export default function Dashboard({profile,onLogout}){
      <Stat label="Weighted forecast" value={money(analytics.pipeline.weightedValue)} icon={<BriefcaseBusiness />} />
     </div>
    )}
-   <div className="report-grid">
+   <div className="report-grid report-grid-even">
+    <BillingChart invoices={visibleInvoices} formatMoney={money} />
     <div>
      <Panel title="Sales by stage" sub="Deal value in each stage, with its share of the total">
       {sourceStates.deals === 'ready' ? (
@@ -683,8 +768,58 @@ export default function Dashboard({profile,onLogout}){
       </div>
      )}
     </div>
-    <WorkspaceAnalytics analytics={analytics} sourceStates={sourceStates} formatMoney={money} />
    </div>
+   <div className="report-grid report-grid-even">
+    <Panel title="Top clients" sub="By total billed, all time">
+     {topClients.length === 0 ? <p className="report-state">No payments recorded yet. Clients appear here once an invoice is paid.</p> : (
+      <ol className="rank-list">
+       {topClients.map((client, index) => {
+        const top = Number(topClients[0].total_billed_php) || 1
+        return (
+         <li key={client.id}>
+          <span className="rank-no">{index + 1}</span>
+          <InitialsBadge name={client.company_name} size={30} />
+          <span className="rank-name"><b>{client.company_name}</b><small>{client.industry || 'No industry set'}</small></span>
+          <span className="rank-value"><b>{money(client.total_billed_php)}</b><i style={{ width: `${100 * Number(client.total_billed_php) / top}%` }} aria-hidden="true" /></span>
+         </li>
+        )
+       })}
+      </ol>
+     )}
+    </Panel>
+    {admin ? (
+     <Panel title="Team performance" sub="Open pipeline and closed deals per owner (closed in the last 60 days)">
+      {teamStats.length === 0 ? <p className="report-state">No deals yet.</p> : (
+       <div className="table-scroll">
+        <table className="team-table">
+         <thead><tr><th>Owner</th><th>Open</th><th>Pipeline</th><th>Won</th><th>Win rate</th></tr></thead>
+         <tbody>
+          {teamStats.map(row => (
+           <tr key={row.key}>
+            <td><span className="company-cell"><InitialsBadge name={row.name} size={26} round /><b>{row.name}</b></span></td>
+            <td>{row.open}</td>
+            <td>{money(row.openValue)}</td>
+            <td>{row.won}<small>{money(row.wonValue)}</small></td>
+            <td>{row.won + row.lost ? formatWinRate(row.won / (row.won + row.lost)) : '—'}</td>
+           </tr>
+          ))}
+         </tbody>
+        </table>
+       </div>
+      )}
+     </Panel>
+    ) : (
+     <Panel title="Your pipeline" sub="Your open and recently closed deals">
+      <div className="report-mini">
+       <div><span>Open deals</span><b>{analytics.pipeline.openCount}</b></div>
+       <div><span>Won</span><b>{analytics.pipeline.wonCount}</b></div>
+       <div><span>Lost</span><b>{analytics.pipeline.lostCount}</b></div>
+       <div><span>Win rate</span><b>{analytics.pipeline.winRate === null ? '—' : formatWinRate(analytics.pipeline.winRate)}</b></div>
+      </div>
+     </Panel>
+    )}
+   </div>
+   <WorkspaceAnalytics analytics={analytics} sourceStates={sourceStates} formatMoney={money} wide />
   </>
  )}
  {page === 'Account settings' && (
@@ -692,10 +827,34 @@ export default function Dashboard({profile,onLogout}){
    photo={profilePhoto} onPhotoChange={changeProfilePhoto} />
  )}
  </div></main>
+ {drawerDeal && (
+  <DealDrawer
+   deal={drawerDeal}
+   milestones={milestonesForDeal(drawerDeal.id)}
+   invoices={visibleInvoices.filter(invoice => invoice.deal_id === drawerDeal.id)}
+   ownerName={accountLabel(drawerDeal.assignee_name) || 'Unassigned'}
+   today={today}
+   isAdmin={admin}
+   busy={billingBusy}
+   formatMoney={money}
+   formatDate={date}
+   statusFor={invoiceStatus}
+   onClose={() => setDrawerDealId(null)}
+   onEdit={() => { setEditing(drawerDeal); setModal('deal') }}
+   onMoveStage={stage => moveDeal(drawerDeal.id, stage)}
+   onSchedule={() => { setSchedulePreset(drawerDeal.id); openBillingModal('milestone') }}
+   onMilestoneStatus={changeMilestone}
+   onCreateInvoice={milestone => { setInvoicePreset(milestone.id); openBillingModal('invoice') }}
+   onMarkSent={sendInvoice}
+   onRecordPayment={invoice => { setPaymentInvoice(invoice); openBillingModal('payment') }}
+   onDownload={downloadInvoice}
+  />
+ )}
+ {confirmAsk && <ConfirmDialog {...confirmAsk} onAnswer={answerConfirm} />}
  {modal==='client'&&<Modal title={editing?'Edit client':'Add client'} onClose={()=>setModal('')}><ClientForm key={editing?.id||'new'} client={editing} onSave={saveClient} onCancel={()=>setModal('')}/></Modal>}
  {modal==='deal'&&<Modal title={editing?'Edit deal':'Add deal'} onClose={()=>setModal('')}><form onSubmit={saveDeal} className="form-grid"><Field label="Deal title"><input name="title" required defaultValue={editing?.title}/></Field><Field label="Client"><select name="client_id" required defaultValue={editing?.client_id||''}><option value="">Select client</option>{visibleClients.filter(c=>!c.archived).map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></Field><Field label="Value (PHP)"><input name="value" type="number" min="0" required defaultValue={editing?.value}/></Field><Field label="Stage"><select name="stage" defaultValue={editing?.stage||'Lead'}>{stages.map(s=><option key={s}>{s}</option>)}</select></Field><Field label="Probability (%)"><input name="probability" type="number" min="0" max="100" defaultValue={editing?.probability??20}/></Field><Field label="Expected close"><input name="expected_close" type="date" defaultValue={editing?.expected_close}/></Field>{admin&&<Field label="Assign to"><select name="assigned_to" defaultValue={editing?.assigned_to||profile.uid}><option value={profile.uid}>{displayName} (me)</option>{users.filter(u=>u.role==='sales_rep'&&u.is_active).map(u=><option key={u.id} value={u.id}>{accountLabel(u.full_name, u.role)}</option>)}</select></Field>}<div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>Cancel</button><button className="primary">Save deal</button></div></form></Modal>}
- {modal==='milestone'&&<Modal title="Milestone schedule" onClose={closeBillingModal}><MilestoneScheduleForm deals={visibleDeals.filter(d=>d.stage==='Closed Won')} milestonesFor={milestonesForDeal} formatMoney={money} formatDate={date} busy={billingBusy} error={billingError} onSave={saveSchedule} onCancel={closeBillingModal}/></Modal>}
- {modal==='invoice'&&<Modal title="Create invoice from milestone" onClose={closeBillingModal}><form onSubmit={createInvoice} className="form-grid"><Field label="Ready milestone"><select name="milestone_id" required defaultValue=""><option value="">Select milestone</option>{visibleMilestones.filter(m=>m.status==='Ready to Invoice'&&!m.invoice_id).map(m=><option key={m.id} value={m.id}>{m.name} — {m.client_name} ({money(m.amount)})</option>)}</select></Field><Field label="Due date"><input name="due_date" type="date" min={manilaToday()} required/></Field><p className="form-note">The invoice is saved as a draft with an automatically assigned number.</p>{billingError && <p className="form-note" role="alert">{billingError}</p>}<div className="form-actions"><button type="button" className="outline" onClick={closeBillingModal}>Cancel</button><button className="primary" disabled={billingBusy}>Create invoice</button></div></form></Modal>}
+ {modal==='milestone'&&<Modal title="Milestone schedule" onClose={closeBillingModal}><MilestoneScheduleForm initialDealId={schedulePreset} deals={visibleDeals.filter(d=>d.stage==='Closed Won')} milestonesFor={milestonesForDeal} formatMoney={money} formatDate={date} busy={billingBusy} error={billingError} onSave={saveSchedule} onCancel={closeBillingModal}/></Modal>}
+ {modal==='invoice'&&<Modal title="Create invoice from milestone" onClose={closeBillingModal}><form onSubmit={createInvoice} className="form-grid"><Field label="Ready milestone"><select name="milestone_id" required defaultValue={invoicePreset}><option value="">Select milestone</option>{visibleMilestones.filter(m=>m.status==='Ready to Invoice'&&!m.invoice_id).map(m=><option key={m.id} value={m.id}>{m.name} — {m.client_name} ({money(m.amount)})</option>)}</select></Field><Field label="Due date"><input name="due_date" type="date" min={manilaToday()} required/></Field><p className="form-note">The invoice is saved as a draft with an automatically assigned number.</p>{billingError && <p className="form-note" role="alert">{billingError}</p>}<div className="form-actions"><button type="button" className="outline" onClick={closeBillingModal}>Cancel</button><button className="primary" disabled={billingBusy}>Create invoice</button></div></form></Modal>}
  {modal === 'payment' && admin && paymentInvoice && (
   <Modal title="Record invoice payment" onClose={closeBillingModal}>
    <form onSubmit={submitPayment} className="form-grid">

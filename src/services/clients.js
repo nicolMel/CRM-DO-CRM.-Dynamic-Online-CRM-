@@ -37,6 +37,11 @@ export async function saveClient({ id, fields, contacts, ownerUid }) {
   return ref.id
 }
 
+/** Brings an archived client back into the directory (admins only); used by Undo. */
+export async function restoreClient(id) {
+  await updateDoc(doc(db, 'clients', id), { archived: false, updated_at: serverTimestamp() })
+}
+
 /** Hides a client from the directory and deal form without deleting its history (admins only). */
 export async function archiveClient(id) {
   await updateDoc(doc(db, 'clients', id), { archived: true, updated_at: serverTimestamp() })

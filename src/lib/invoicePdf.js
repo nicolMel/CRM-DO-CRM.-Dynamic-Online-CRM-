@@ -1,9 +1,22 @@
 import { jsPDF } from 'jspdf'
 import { formatDate, invoiceAmount } from './format.js'
 
-// jsPDF's built-in fonts cannot draw the ₱ glyph, so amounts use PHP.
 const amountFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const phpAmount = value => 'PHP ' + amountFormatter.format(Number(value ?? 0))
+const pesoValue = value => ({ peso: Number(value ?? 0) })
+const pesoLabel = amount => 'P' + amountFormatter.format(Number(amount ?? 0))
+
+// jsPDF's built-in fonts have no ₱ glyph, so the sign is drawn: a P with two short bars.
+function drawPeso(pdf, amount, x, y, align = 'left') {
+  const label = pesoLabel(amount)
+  const size = pdf.getFontSize()
+  const start = align === 'right' ? x - pdf.getTextWidth(label) : x
+  pdf.text(label, start, y)
+  const pWidth = pdf.getTextWidth('P')
+  const previousWidth = pdf.getLineWidth()
+  pdf.setDrawColor(pdf.getTextColor()).setLineWidth(size * 0.06)
+  for (const height of [0.6, 0.45]) pdf.line(start - size * 0.07, y - size * height, start + pWidth * 0.95, y - size * height)
+  pdf.setLineWidth(previousWidth)
+}
 const ascii = value => String(value ?? '').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?')
 const green = [31, 61, 27]
 
@@ -55,13 +68,13 @@ export function buildInvoicePdf(invoice, status = invoice.status) {
   const lines = pdf.splitTextToSize(ascii(line), right - margin - 150)
   pdf.setFont('helvetica', 'normal').setFontSize(11).setTextColor(22, 35, 28)
   pdf.text(lines, margin + 10, tableTop + 46)
-  text(phpAmount(invoiceAmount(invoice)), right - 10, tableTop + 46, { align: 'right' })
+  drawPeso(pdf, invoiceAmount(invoice), right - 10, tableTop + 46, 'right')
   const rowBottom = tableTop + 46 + lines.length * 14 + 8
   pdf.setDrawColor(220).line(margin, rowBottom, right, rowBottom)
 
   pdf.setFont('helvetica', 'bold').setFontSize(13).setTextColor(...green)
   text('TOTAL DUE', right - 190, rowBottom + 30)
-  text(phpAmount(invoiceAmount(invoice)), right, rowBottom + 30, { align: 'right' })
+  drawPeso(pdf, invoiceAmount(invoice), right, rowBottom + 30, 'right')
 
   if (invoice.payment_reference) {
     pdf.setFont('helvetica', 'normal').setFontSize(10).setTextColor(90)
@@ -124,7 +137,9 @@ function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
 
   for (const [index, values] of rows.entries()) {
     const cellLines = columns.map((column, columnIndex) => {
-      const value = String(values[columnIndex] ?? '').replace(/\s+/g, ' ').trim()
+      const raw = values[columnIndex]
+      if (raw && typeof raw === 'object' && 'peso' in raw) return [raw]
+      const value = String(raw ?? '').replace(/\s+/g, ' ').trim()
       return pdf.splitTextToSize(ascii(value || '-'), column.width - 2 * cellPadding)
     })
     const rowLines = Math.max(...cellLines.map(lines => lines.length))
@@ -141,7 +156,8 @@ function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
       }
       for (const [columnIndex, { x, align }] of columns.entries()) {
         const lines = cellLines[columnIndex].slice(offset, offset + lineCount)
-        pdf.text(lines, x, y + cellPadding + textSize, { align, lineHeightFactor: lineHeight / textSize })
+        if (lines[0] && typeof lines[0] === 'object') drawPeso(pdf, lines[0].peso, x, y + cellPadding + textSize, align)
+        else pdf.text(lines, x, y + cellPadding + textSize, { align, lineHeightFactor: lineHeight / textSize })
       }
       y += rowHeight
       pdf.setDrawColor(225, 229, 222).line(margin, y, width - margin, y)
@@ -169,7 +185,7 @@ export function buildInvoicesPdf(invoices, { filter = 'All', statusFor = invoice
     rows: invoices.map(invoice => [
       invoice.invoice_number, invoice.client_name, invoice.deal_title ?? invoice.project,
       formatDate(invoice.issue_date).replace('—', '-'), formatDate(invoice.due_date).replace('—', '-'),
-      phpAmount(invoiceAmount(invoice)), statusFor(invoice), invoice.payment_reference,
+      pesoValue(invoiceAmount(invoice)), statusFor(invoice), invoice.payment_reference,
     ]),
   })
 }
@@ -183,12 +199,12 @@ export function buildDealsPdf(deals) {
     title: 'Sales pipeline report',
     summary: `${deals.length} ${deals.length === 1 ? 'deal' : 'deals'}`,
     empty: 'No deals to export.',
-    columnLayout: [['Deal', 290], ['Client', 220], ['Stage', 130], ['Value (PHP)', undefined, 'right']],
+    columnLayout: [['Deal', 290], ['Client', 220], ['Stage', 130], ['Value', undefined, 'right']],
     rows: deals.map(deal => {
       const value = Number(deal.value)
       return [
         deal.title, deal.client_name, deal.stage,
-        deal.value != null && deal.value !== '' && Number.isFinite(value) ? amountFormatter.format(value) : '-',
+        deal.value != null && deal.value !== '' && Number.isFinite(value) ? pesoValue(value) : '-',
       ]
     }),
   })

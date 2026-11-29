@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight } from 'lucide-react'
+import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight, Check } from 'lucide-react'
 import WorkspaceId from './WorkspaceId.jsx'
 import { SkeletonBlock } from './ui.jsx'
 import { formatWinRate } from './workspaceAnalytics.js'
-import { calendarDay } from './workspaceDates.js'
+import { calendarDay, isOverdueInvoice, useWorkspaceDay } from './workspaceDates.js'
 import { invoiceAmount, manilaToday } from '../lib/format.js'
 import styles from './DashboardOverview.module.css'
 
@@ -81,7 +81,7 @@ const niceMax = value => {
 
 const compactPeso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', notation: 'compact', maximumFractionDigits: 1 })
 
-function BillingChart({ invoices, formatMoney }) {
+export function BillingChart({ invoices, formatMoney }) {
   const [span, setSpan] = useState(6)
   const [hover, setHover] = useState(null)
   const titleId = useId()
@@ -217,16 +217,60 @@ function PipelineRing({ stageSummary, selected, onSelect, formatMoney, totalDeal
   )
 }
 
+/* ---------- Needs attention ---------- */
+
+const OPEN = ['Lead', 'Qualified', 'Proposal Sent']
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Everything waiting on someone, most urgent first: overdue, to send, to invoice, closing. */
+function attentionItems({ deals, invoices, milestones, today, formatMoney }) {
+  const dealById = Object.fromEntries(deals.map(deal => [deal.id, deal]))
+  const items = []
+  for (const invoice of invoices) {
+    const deal = dealById[invoice.deal_id]
+    if (isOverdueInvoice(invoice, today)) {
+      const days = Math.round(today - calendarDay(invoice.due_date))
+      items.push({ key: 'o' + invoice.id, rank: 0, tone: 'alert', deal, title: `Invoice ${invoice.invoice_number} is ${plural(days, 'day')} overdue`, detail: `${invoice.client_name || ''} · ${formatMoney(invoiceAmount(invoice))}` })
+    } else if (invoice.status === 'Draft') {
+      items.push({ key: 'd' + invoice.id, rank: 1, deal, title: `Send invoice ${invoice.invoice_number}`, detail: `${invoice.client_name || ''} · ${formatMoney(invoiceAmount(invoice))}` })
+    }
+  }
+  for (const milestone of milestones) {
+    if (milestone.status === 'Ready to Invoice' && !milestone.invoice_id) {
+      items.push({ key: 'm' + milestone.id, rank: 2, deal: dealById[milestone.deal_id], title: `Create invoice: ${milestone.name}`, detail: `${milestone.deal_title || ''} · ${formatMoney(milestone.amount)}` })
+    }
+  }
+  for (const deal of deals) {
+    const day = calendarDay(deal.expected_close)
+    if (!OPEN.includes(deal.stage) || day === null) continue
+    const days = Math.round(day - today)
+    if (days < 0) items.push({ key: 'p' + deal.id, rank: 3, tone: 'warn', deal, title: `${deal.title} is ${plural(-days, 'day')} past its close date`, detail: `${deal.client_name || ''} · ${deal.stage}` })
+    else if (days <= 7) items.push({ key: 'c' + deal.id, rank: 4, deal, title: `${deal.title} closes ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}`, detail: `${deal.client_name || ''} · ${formatMoney(numeric(deal.value))}` })
+  }
+  return items.sort((a, b) => a.rank - b.rank)
+}
+
+const MAX_ATTENTION = 6
+const ID_CARD_KEY = 'eacomm-crm:show-id-card'
+
 /* ---------- Page ---------- */
 
-export default function DashboardOverview({ displayName, roleLabel, photo, stages, data, analytics, sourceStatus, formatMoney, formatDate, todayLabel, onNavigate, onAddDeal }) {
+export default function DashboardOverview({ displayName, roleLabel, photo, stages, data, analytics, sourceStatus, formatMoney, formatDate, todayLabel, onNavigate, onAddDeal, onOpenDeal }) {
   const [selectedStage, setSelectedStage] = useState(null)
+  const today = useWorkspaceDay()
+  // The ID card is decoration, so it is off unless someone turns it on (remembered per browser).
+  const [showIdCard, setShowIdCard] = useState(() => { try { return window.localStorage.getItem(ID_CARD_KEY) === 'on' } catch { return false } })
+  function toggleIdCard() {
+    const next = !showIdCard
+    setShowIdCard(next)
+    try { window.localStorage.setItem(ID_CARD_KEY, next ? 'on' : 'off') } catch { /* storage unavailable */ }
+  }
   const dealsTitleId = useId()
   const attentionTitleId = useId()
   const ready = sourceStatus === 'ready'
 
-  const { clientCount, deals, invoices } = data
-  const { pipeline, billing, followUps } = analytics
+  const { clientCount, deals, invoices, milestones = [] } = data
+  const { pipeline, billing } = analytics
   const metrics = [
     { name: 'Active clients', icon: Users, raw: clientCount, format: whole, note: 'Companies on record', page: 'Clients & Contacts' },
     { name: 'Open deals', icon: BriefcaseBusiness, raw: pipeline.openCount, format: whole, note: pipeline.winRate === null ? 'No closed deals yet' : `${formatWinRate(pipeline.winRate)} win rate`, tone: pipeline.winRate === null ? undefined : 'good', page: 'Sales Pipeline' },
@@ -243,15 +287,11 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
     .map(deal => ({ deal, day: calendarDay(deal.expected_close) }))
     .sort((a, b) => (a.day ?? Number.MAX_SAFE_INTEGER) - (b.day ?? Number.MAX_SAFE_INTEGER))
 
-  const queue = [
-    { name: 'Deals closing soon', detail: 'Expected to close in the next 7 days', count: followUps.closingSoon, page: 'Sales Pipeline' },
-    { name: 'Milestones ready to invoice', detail: 'Ready for billing', count: followUps.readyMilestones, page: 'Milestones' },
-    { name: 'Overdue invoices', detail: 'Unpaid and past their due date', count: billing.overdueCount, page: 'Billing & Invoices', urgent: billing.overdueCount > 0 },
-  ]
+  const attention = attentionItems({ deals, invoices, milestones, today, formatMoney })
 
   return (
     <section className={styles.overview} aria-label="Dashboard overview">
-      <header className={styles.welcome}>
+      <header className={styles.welcome} data-compact={!showIdCard || undefined}>
         {/* Flowing lines in the logo's colours, sweeping up behind the ID card and fading out before the text. */}
         <svg className={styles.waves} viewBox="0 0 800 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
           {WAVES.map((wave, i) => (
@@ -272,11 +312,14 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
           <div className={styles.welcomeActions}>
             {onAddDeal && <button className="primary" type="button" onClick={onAddDeal}><Plus size={16} aria-hidden="true" /> New deal</button>}
             <button className="outline" type="button" onClick={() => onNavigate('Reports')}>View reports</button>
+            <button className={styles.idToggle} type="button" onClick={toggleIdCard} aria-pressed={showIdCard}>{showIdCard ? 'Hide ID card' : 'Show ID card'}</button>
           </div>
         </div>
-        <div className={styles.badgeDock}>
-          <WorkspaceId displayName={displayName} roleLabel={roleLabel} photo={photo} />
-        </div>
+        {showIdCard && (
+          <div className={styles.badgeDock}>
+            <WorkspaceId displayName={displayName} roleLabel={roleLabel} photo={photo} />
+          </div>
+        )}
       </header>
 
       {!ready ? (
@@ -290,6 +333,64 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
           )
       ) : (
         <>
+          <div className={`${styles.row} ${styles.workRow}`}>
+            <section className={`${styles.card} ${styles.attention}`} aria-labelledby={attentionTitleId}>
+              <header className={styles.cardHeader}>
+                <div>
+                  <h2 id={attentionTitleId}>Needs attention</h2>
+                  <p className={styles.cardSub}>{attention.length ? `${plural(attention.length, 'item')} waiting, most urgent first` : 'Overdue invoices, drafts to send, and deals closing soon appear here'}</p>
+                </div>
+              </header>
+              {attention.length === 0 ? (
+                <p className={styles.allClear}><Check size={18} aria-hidden="true" /> Nothing needs attention. You are all caught up.</p>
+              ) : (
+                <ul className={styles.todo}>
+                  {attention.slice(0, MAX_ATTENTION).map(item => (
+                    <li key={item.key}>
+                      <button type="button" className={styles.todoItem} data-tone={item.tone} onClick={() => (item.deal ? onOpenDeal?.(item.deal) : onNavigate('Billing & Invoices'))}>
+                        <span className={styles.todoDot} aria-hidden="true" />
+                        <span className={styles.queueCopy}><strong>{item.title}</strong><small>{item.detail}</small></span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {attention.length > MAX_ATTENTION && <p className={styles.more}>and {attention.length - MAX_ATTENTION} more</p>}
+            </section>
+            <section className={styles.card} aria-labelledby={dealsTitleId}>
+              <header className={styles.cardHeader}>
+                <div>
+                  <h2 id={dealsTitleId}>{selectedStage ? `${selectedStage} deals` : 'Upcoming deals'}</h2>
+                  <p className={styles.cardSub} role="status">
+                    {selectedDeals.length} {selectedDeals.length === 1 ? 'deal' : 'deals'}, by expected close date
+                    {selectedStage && <> · <button type="button" className={styles.linkButton} onClick={() => setSelectedStage(null)}>Show all</button></>}
+                  </p>
+                </div>
+                <button className="outline" type="button" onClick={() => onNavigate('Sales Pipeline')}>Open board</button>
+              </header>
+              {selectedDeals.length === 0 ? (
+                <p className={styles.empty}>{selectedStage ? 'No deals in this stage.' : 'Add a deal to start your pipeline.'}</p>
+              ) : (
+                <div className={styles.dealTable} role="table" aria-label="Deals">
+                  <div className={styles.dealHead} role="row">
+                    <span role="columnheader">Deal</span><span role="columnheader">Stage</span><span role="columnheader">Close date</span><span role="columnheader">Value</span>
+                  </div>
+                  {orderedDeals.slice(0, MAX_VISIBLE_DEALS).map(({ deal }) => (
+                    <div key={deal.id} className={styles.dealRow} role="row" tabIndex={0} onClick={() => onOpenDeal?.(deal)} onKeyDown={event => event.key === 'Enter' && onOpenDeal?.(deal)} title="Open deal details">
+                      <span role="cell"><b>{deal.title || 'Untitled deal'}</b><small>{deal.client_name || 'No linked client'}</small></span>
+                      <span role="cell"><span className="pill" data-tone={STAGE_TONE[deal.stage] ?? 'neutral'}>{deal.stage || 'Lead'}</span></span>
+                      <span role="cell" className={styles.muted}>{formatDate(deal.expected_close)}</span>
+                      <span role="cell" className={styles.dealValue}>{formatMoney(numeric(deal.value))}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {selectedDeals.length > MAX_VISIBLE_DEALS && <p className={styles.more}>Showing {MAX_VISIBLE_DEALS} of {selectedDeals.length} deals</p>}
+            </section>
+
+          </div>
+
           <div className={styles.metrics} role="group" aria-label="Workspace totals">
             {metrics.map(metric => {
               const Icon = metric.icon
@@ -312,56 +413,6 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
             <PipelineRing stageSummary={stageSummary} selected={selectedStage} onSelect={setSelectedStage} formatMoney={formatMoney} totalDeals={deals.length} />
           </div>
 
-          <div className={styles.row}>
-            <section className={styles.card} aria-labelledby={dealsTitleId}>
-              <header className={styles.cardHeader}>
-                <div>
-                  <h2 id={dealsTitleId}>{selectedStage ? `${selectedStage} deals` : 'Upcoming deals'}</h2>
-                  <p className={styles.cardSub} role="status">
-                    {selectedDeals.length} {selectedDeals.length === 1 ? 'deal' : 'deals'}, by expected close date
-                    {selectedStage && <> · <button type="button" className={styles.linkButton} onClick={() => setSelectedStage(null)}>Show all</button></>}
-                  </p>
-                </div>
-                <button className="outline" type="button" onClick={() => onNavigate('Sales Pipeline')}>Open board</button>
-              </header>
-              {selectedDeals.length === 0 ? (
-                <p className={styles.empty}>{selectedStage ? 'No deals in this stage.' : 'Add a deal to start your pipeline.'}</p>
-              ) : (
-                <div className={styles.dealTable} role="table" aria-label="Deals">
-                  <div className={styles.dealHead} role="row">
-                    <span role="columnheader">Deal</span><span role="columnheader">Stage</span><span role="columnheader">Close date</span><span role="columnheader">Value</span>
-                  </div>
-                  {orderedDeals.slice(0, MAX_VISIBLE_DEALS).map(({ deal }) => (
-                    <div key={deal.id} className={styles.dealRow} role="row">
-                      <span role="cell"><b>{deal.title || 'Untitled deal'}</b><small>{deal.client_name || 'No linked client'}</small></span>
-                      <span role="cell"><span className="pill" data-tone={STAGE_TONE[deal.stage] ?? 'neutral'}>{deal.stage || 'Lead'}</span></span>
-                      <span role="cell" className={styles.muted}>{formatDate(deal.expected_close)}</span>
-                      <span role="cell" className={styles.dealValue}>{formatMoney(numeric(deal.value))}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {selectedDeals.length > MAX_VISIBLE_DEALS && <p className={styles.more}>Showing {MAX_VISIBLE_DEALS} of {selectedDeals.length} deals</p>}
-            </section>
-
-            <section className={styles.card} aria-labelledby={attentionTitleId}>
-              <header className={styles.cardHeader}>
-                <div>
-                  <h2 id={attentionTitleId}>Needs attention</h2>
-                  <p className={styles.cardSub}>Follow-ups across sales and billing</p>
-                </div>
-              </header>
-              <div className={styles.queue}>
-                {queue.map(item => (
-                  <button key={item.name} className={styles.queueItem} type="button" onClick={() => onNavigate(item.page)}>
-                    <span className={styles.queueCount} data-empty={item.count === 0 || undefined} data-urgent={item.urgent || undefined}>{item.count}</span>
-                    <span className={styles.queueCopy}><strong>{item.name}</strong><small>{item.detail}</small></span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-            </section>
-          </div>
         </>
       )}
     </section>

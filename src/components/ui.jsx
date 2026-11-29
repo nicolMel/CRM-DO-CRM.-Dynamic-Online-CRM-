@@ -76,6 +76,23 @@ export function SplitBar({ segments, format = v => v, label }) {
   )
 }
 
+/* Styled confirmation, replacing the browser's plain confirm() pop-up. */
+export function ConfirmDialog({ title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onAnswer }) {
+  return (
+    <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onAnswer(false)}
+      onKeyDown={event => event.key === 'Escape' && onAnswer(false)}>
+      <section className="modal confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+        <h3 id="confirm-title">{title}</h3>
+        <p id="confirm-body">{body}</p>
+        <div className="form-actions">
+          <button type="button" className="outline" onClick={() => onAnswer(false)}>{cancelLabel}</button>
+          <button type="button" className={danger ? 'primary danger' : 'primary'} autoFocus onClick={() => onAnswer(true)}>{confirmLabel}</button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 /* Grey placeholder rows while records load, instead of "Loading…" text. */
 export function SkeletonRows({ rows = 4, columns = 6 }) {
   return Array.from({ length: rows }, (_, r) => (
@@ -106,5 +123,24 @@ export function EmptyState({ icon: Icon, title, text, actionLabel, onAction }) {
       {text && <p>{text}</p>}
       {actionLabel && onAction && <button className="primary" type="button" onClick={onAction}><Plus size={15} aria-hidden="true" /> {actionLabel}</button>}
     </div>
+  )
+}
+
+/* ---------- Pagination ---------- */
+
+/** "Showing 1–15 of 40" with Previous / Next; hidden when everything fits on one page. */
+export function Pager({ pager, label = 'records' }) {
+  if (pager.pages <= 1) return null
+  const from = pager.page * pager.size + 1
+  const to = Math.min(pager.total, from + pager.size - 1)
+  return (
+    <nav className="pager" aria-label={`${label} pages`}>
+      <span>Showing {from}–{to} of {pager.total} {label}</span>
+      <div>
+        <button type="button" className="outline" disabled={pager.page === 0} onClick={() => pager.setPage(pager.page - 1)}>Previous</button>
+        <span className="pager-count">Page {pager.page + 1} of {pager.pages}</span>
+        <button type="button" className="outline" disabled={pager.page === pager.pages - 1} onClick={() => pager.setPage(pager.page + 1)}>Next</button>
+      </div>
+    </nav>
   )
 }

@@ -34,6 +34,19 @@ export async function saveDeal({ id, existing, data }) {
 }
 
 /**
+ * Puts a deal back to the stage, probability, and closed date it had before a move (Undo).
+ * @param {Deal & { id: string }} previous  the deal as it was before the move
+ */
+export async function restoreStage(previous) {
+  await updateDoc(doc(db, 'deals', previous.id), {
+    stage: previous.stage,
+    probability: previous.probability ?? 20,
+    closed_at: previous.closed_at ?? null,
+    updated_at: serverTimestamp(),
+  })
+}
+
+/**
  * Moves a deal to another stage, as when it is dragged on the board. Closing sets the
  * probability to 100% (won) or 0% (lost); other stages keep the deal's probability.
  * @param {Deal & { id: string }} deal

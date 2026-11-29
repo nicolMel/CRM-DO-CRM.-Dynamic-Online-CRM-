@@ -898,3 +898,156 @@ body { margin: 0; min-width: 320px; }
 @media (prefers-reduced-motion: reduce) {
   .app-shell .page-enter, .app-shell .skeleton, .app-shell .split-track span, .app-shell .stat { animation: none; transition: none; transform: none !important; }
 }
+
+/* ---------- Confirm dialog and Undo ---------- */
+.app-shell .confirm-dialog { width: min(440px, 100%); }
+.app-shell .confirm-dialog h3 { margin: 0; font-size: 1.1rem; font-weight: 750; }
+.app-shell .confirm-dialog p { margin: 8px 0 0; color: var(--muted); font-size: var(--text-body); line-height: 1.5; }
+.app-shell .confirm-dialog .form-actions { margin-top: 20px; }
+.app-shell .primary.danger { background: var(--red-ink); border-color: var(--red-ink); box-shadow: 0 6px 14px -8px #a5000099; }
+.app-shell .primary.danger:hover { background: #8a0000; }
+.app-shell .toast-action { flex: none; padding: 5px 10px; border-radius: 8px; color: #b9e6a6; font-size: var(--text-detail); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.app-shell .toast-action:hover { background: #ffffff17; color: #fff; }
+.app-shell .toast[data-tone="error"] .toast-action { color: var(--red-ink); }
+
+/* ---------- Deal drawer ---------- */
+.app-shell .drawer-backdrop { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: flex-end; background: #0e171238; animation: glass-fade .18s ease-out both; }
+.app-shell .deal-drawer {
+  display: flex; flex-direction: column; gap: 16px; width: min(520px, 100%); height: 100%; overflow-y: auto; padding: 22px 24px 32px;
+  background: var(--surface); border-left: 1px solid var(--panel-line); box-shadow: -20px 0 48px -24px var(--shadow);
+  animation: drawer-in .26s cubic-bezier(.2, .8, .2, 1) both;
+}
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
+.app-shell .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.app-shell .drawer-eyebrow { color: var(--muted); font-size: var(--text-detail); font-weight: 600; }
+.app-shell .drawer-head h2 { margin: 2px 0 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.app-shell .drawer-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.app-shell .drawer-facts div { display: grid; gap: 3px; min-width: 0; }
+.app-shell .drawer-facts dt { color: var(--muted); font-size: var(--text-caption); font-weight: 600; }
+.app-shell .drawer-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.app-shell .drawer-value { font-size: 1.15rem; font-weight: 800 !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.app-shell .drawer-owner { gap: 7px !important; }
+.app-shell .drawer-edit { align-self: flex-start; }
+.app-shell .billing-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.app-shell .billing-steps li { position: relative; display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: var(--text-caption); font-weight: 600; text-align: center; }
+.app-shell .billing-steps li + li::before { content: ""; position: absolute; top: 12px; right: 50%; width: 100%; height: 2px; background: var(--line); z-index: 0; }
+.app-shell .billing-steps li[data-done] + li[data-done]::before { background: var(--green); }
+.app-shell .step-dot { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--panel-line); border-radius: 50%; background: var(--surface); font-size: 11px; }
+.app-shell .billing-steps li[data-done] { color: var(--green); }
+.app-shell .billing-steps li[data-done] .step-dot { border-color: var(--green); background: var(--green); color: #fff; }
+.app-shell .next-step { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid #2f652940; border-left: 4px solid var(--green); border-radius: 12px; background: var(--green-tint); }
+.app-shell .next-step[data-tone="alert"] { border-color: #d8000040; border-left-color: var(--red); background: var(--red-tint); }
+.app-shell .next-step[data-tone="muted"], .app-shell .next-step[data-tone="done"] { border-color: var(--line); border-left-color: var(--control-line); background: var(--soft); }
+.app-shell .next-step[data-tone="done"] { border-left-color: var(--green); }
+.app-shell .next-label { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.app-shell .next-step[data-tone="alert"] .next-label { color: var(--red-ink); }
+.app-shell .next-step p { margin: 0; color: var(--ink); font-weight: 600; line-height: 1.45; }
+.app-shell .next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-shell .drawer-section { display: grid; gap: 10px; }
+.app-shell .drawer-section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.app-shell .drawer-section h3 { margin: 0; font-size: .95rem; font-weight: 700; }
+.app-shell .drawer-section > header span { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .drawer-empty { margin: 0; padding: 14px; border: 1px dashed var(--panel-line); border-radius: 12px; color: var(--muted); font-size: var(--text-detail); text-align: center; }
+.app-shell .drawer-milestones { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .drawer-milestones li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.app-shell .ms-main b { display: block; font-weight: 650; }
+.app-shell .ms-main small { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .ms-side { display: grid; justify-items: end; gap: 4px; }
+.app-shell .ms-side strong { font-variant-numeric: tabular-nums; }
+.app-shell .ms-invoice { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: var(--text-detail); }
+.app-shell .ms-invoice .icon-btn { margin-left: auto; padding: 5px; }
+.app-shell .drawer-total { margin: 0; color: var(--muted); font-size: var(--text-detail); }
+.app-shell .deal-card { cursor: pointer; }
+.app-shell .deal-card:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* Deal card actions: Edit, plus a Move menu on touch screens. */
+.app-shell .deal-card-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.app-shell .deal-card-actions .deal-edit { margin: 0; }
+.app-shell .deal-move { display: none; height: 28px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: var(--text-caption); font-weight: 600; }
+@media (hover: none), (max-width: 700px) {
+  .app-shell .deal-move { display: block; }
+  .app-shell .deal-card .deal-edit { opacity: 1; }
+}
+
+/* Phone: one stage at a time, picked from tabs. */
+.app-shell .stage-tabs { display: none; }
+@media (max-width: 700px) {
+  .app-shell .stage-tabs { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+  .app-shell .stage-tabs button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--panel-line); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: var(--text-detail); font-weight: 600; }
+  .app-shell .stage-tabs button span { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--soft); font-size: 11px; text-align: center; }
+  .app-shell .stage-tabs button[aria-selected="true"] { border-color: var(--deep); background: var(--deep); color: #fff; }
+  .app-shell .stage-tabs button[aria-selected="true"] span { background: #ffffff2e; color: #fff; }
+  .app-shell .kanban { display: block; overflow: visible; }
+  .app-shell .stage-column { min-height: 0; }
+  .app-shell .stage-column:not([data-active]) { display: none; }
+  .app-shell .deal-drawer { width: 100%; padding: 18px 16px 28px; border-left: 0; }
+  .app-shell .drawer-facts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .app-shell .deal-drawer, .app-shell .drawer-backdrop { animation: none; } }
+
+/* ---------- Pagination ---------- */
+.app-shell .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-detail); }
+.app-shell .pager > div { display: flex; align-items: center; gap: 8px; }
+.app-shell .pager .outline { min-height: 32px; padding: 4px 12px; }
+.app-shell .pager .outline:disabled { opacity: .45; cursor: default; }
+.app-shell .pager-count { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 700px) {
+  /* Tables become stacked cards: one card per row, each value with its column name. */
+  .app-shell .table-wrap { overflow: visible; border: 0; background: transparent; box-shadow: none; }
+  .app-shell .table-wrap table { min-width: 0; }
+  .app-shell .table-wrap thead { display: none; }
+  .app-shell .table-wrap :is(table, tbody, tr, td) { display: block; }
+  .app-shell .table-wrap tbody tr:not(.contacts-detail):not(.skeleton-row) {
+    margin-bottom: 10px; padding: 12px 14px; border: 1px solid var(--panel-line); border-radius: var(--radius);
+    background: var(--surface); box-shadow: var(--card-shadow);
+  }
+  .app-shell .table-wrap tbody tr:hover { background: var(--surface); }
+  .app-shell .table-wrap td { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: start; gap: 10px; padding: 6px 0; border: 0; }
+  .app-shell .table-wrap td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--text-caption); font-weight: 600; padding-top: 2px; }
+  .app-shell .table-wrap td[data-label] > * { min-width: 0; }
+  .app-shell .table-wrap td[data-label="Company"], .app-shell .table-wrap td[data-label="Milestone"], .app-shell .table-wrap td[data-label="Invoice"] {
+    display: block; padding: 0 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 1rem;
+  }
+  .app-shell .table-wrap td:is([data-label="Company"], [data-label="Milestone"], [data-label="Invoice"])::before { display: none; }
+  .app-shell .table-wrap td.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; }
+  .app-shell .table-wrap td.row-actions::before { display: none; }
+  .app-shell .table-wrap tr[data-open] td { background: transparent; }
+  .app-shell .table-wrap .contacts-detail { margin: -6px 0 10px; }
+  .app-shell .table-wrap .contacts-detail td { display: block; padding: 0; background: transparent; }
+  .app-shell .table-wrap .contact-cards { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .table-wrap .empty-state, .app-shell .table-wrap .pager { border: 1px solid var(--panel-line); border-radius: var(--radius); background: var(--surface); }
+  .app-shell .table-wrap .pager { margin-top: 4px; }
+
+  /* Pop-up forms become a full-screen sheet with Save and Cancel always in reach. */
+  .app-shell .modal-backdrop { padding: 0; place-items: end stretch; }
+  .app-shell .modal { width: 100% !important; max-height: 94vh; border-radius: 18px 18px 0 0; padding: 18px 16px 0; animation-name: sheet-up; }
+  .app-shell .modal .form-actions, .app-shell .modal .schedule-form > .form-actions {
+    position: sticky; bottom: 0; z-index: 2; margin: 12px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); background: var(--surface);
+  }
+  .app-shell .modal .form-actions > * { flex: 1; justify-content: center; }
+  .app-shell .confirm-dialog { padding-bottom: 0; }
+}
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+
+/* ---------- Reports ---------- */
+.app-shell .report-grid-even { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 18px 0; }
+.app-shell .rank-list { display: grid; gap: 4px; margin: 0; padding: 10px 18px 16px; list-style: none; }
+.app-shell .rank-list li { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) minmax(110px, 40%); align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.app-shell .rank-list li:last-child { border-bottom: 0; }
+.app-shell .rank-no { color: var(--muted); font-weight: 700; font-size: var(--text-caption); }
+.app-shell .rank-name { display: grid; min-width: 0; }
+.app-shell .rank-name b, .app-shell .rank-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .rank-name small { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .rank-value { display: grid; gap: 4px; justify-items: end; }
+.app-shell .rank-value b { font-variant-numeric: tabular-nums; }
+.app-shell .rank-value i { height: 5px; max-width: 100%; border-radius: 999px; background: var(--green); }
+.app-shell .table-scroll { overflow-x: auto; }
+.app-shell .team-table { min-width: 460px; }
+.app-shell .team-table td small { display: block; color: var(--muted); font-size: var(--text-caption); }
+.app-shell .report-mini { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 16px 18px; }
+.app-shell .report-mini div { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.app-shell .report-mini span { color: var(--muted); font-size: var(--text-caption); font-weight: 600; }
+.app-shell .report-mini b { font-size: 1.3rem; font-weight: 800; }
+@media (max-width: 1000px) { .app-shell .report-grid-even { grid-template-columns: minmax(0, 1fr); } }
