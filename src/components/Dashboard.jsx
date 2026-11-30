@@ -738,7 +738,7 @@ export default function Dashboard({profile,onLogout}){
    )}
    <div className="report-grid report-grid-even">
     <BillingChart invoices={visibleInvoices} formatMoney={money} />
-    <div>
+    <div className="report-stack">
      <Panel title="Sales by stage" sub="Deal value in each stage, with its share of the total">
       {sourceStates.deals === 'ready' ? (
        <div className="report-bars">
