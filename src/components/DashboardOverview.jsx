@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight, Check } from 'lucide-react'
+import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight, Check, IdCard } from 'lucide-react'
 import WorkspaceId from './WorkspaceId.jsx'
 import { SkeletonBlock } from './ui.jsx'
 import { formatWinRate } from './workspaceAnalytics.js'
@@ -306,13 +306,16 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
               fill="none" stroke={wave.color} strokeOpacity={wave.opacity} strokeWidth={wave.width} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
+        <button className={styles.idToggle} type="button" onClick={toggleIdCard} aria-pressed={showIdCard}
+          aria-label={showIdCard ? 'Hide ID card' : 'Show ID card'} title={showIdCard ? 'Hide ID card' : 'Show ID card'}>
+          <IdCard size={18} aria-hidden="true" />
+        </button>
         <div className={styles.welcomeCopy}>
           <h1>Welcome back, {displayName}!</h1>
           <p>{todayLabel}</p>
           <div className={styles.welcomeActions}>
             {onAddDeal && <button className="primary" type="button" onClick={onAddDeal}><Plus size={16} aria-hidden="true" /> New deal</button>}
             <button className="outline" type="button" onClick={() => onNavigate('Reports')}>View reports</button>
-            <button className={styles.idToggle} type="button" onClick={toggleIdCard} aria-pressed={showIdCard}>{showIdCard ? 'Hide ID card' : 'Show ID card'}</button>
           </div>
         </div>
         {showIdCard && (
