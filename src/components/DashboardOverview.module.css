@@ -373,14 +373,25 @@
 .loading { display: grid; gap: 16px; }
 
 /* ---------- Work first: compact welcome, Needs attention to-do list ---------- */
-.idToggle { min-height: 36px; padding: 0 6px; color: var(--muted); font-size: var(--text-detail); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.idToggle:hover { color: var(--ink); }
+/* Small icon in the welcome card's top-right corner that shows or hides the ID card. */
+.idToggle {
+  position: absolute; top: 10px; right: 10px; z-index: 2;
+  display: inline-grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--muted);
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.idToggle:hover { color: var(--ink); border-color: var(--panel-line); }
+.idToggle[aria-pressed="true"] { color: var(--green); background: var(--green-tint); border-color: transparent; }
+.idToggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 /* Without the ID card the welcome is a single slim bar: greeting left, actions right. */
 .welcome[data-compact] { padding-block: 0; }
 .welcome[data-compact] .welcomeCopy { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; padding-block: 16px; }
 .welcome[data-compact] .welcomeCopy h1 { font-size: clamp(1.15rem, 1.6vw, 1.35rem); }
 .welcome[data-compact] .welcomeCopy > p { margin: 0; }
 .welcome[data-compact] .welcomeActions { margin: 0 0 0 auto; }
+/* In the slim bar the icon sits centred at the right end, clear of the buttons. */
+.welcome[data-compact] { padding-right: calc(clamp(20px, 3vw, 36px) + 42px); }
+.welcome[data-compact] .idToggle { top: 50%; translate: 0 -50%; right: clamp(12px, 1.6vw, 20px); }
 .workRow { grid-template-columns: minmax(300px, 1fr) minmax(0, 1.75fr); }
 .attention { border-color: #2f652933; }
 .todo { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -398,15 +409,13 @@
 }
 @media (max-width: 700px) {
   .welcome[data-compact] { display: block; padding: 0 16px; }
+  .welcome[data-compact] .idToggle { top: 10px; right: 10px; translate: none; }
+  .welcome[data-compact] .welcomeCopy h1 { padding-right: 34px; }
   .welcome[data-compact] .welcomeCopy { display: grid; gap: 4px; padding-block: 16px; }
   .welcome[data-compact] .welcomeActions { margin: 10px 0 0; grid-template-columns: 1fr 1fr; }
-  .welcome[data-compact] .idToggle { grid-column: 1 / -1; justify-self: center; }
   /* The named areas belong to the ID-card layout; here they would stack every row in one cell. */
   .welcome[data-compact] .welcomeCopy h1,
   .welcome[data-compact] .welcomeCopy > p,
   .welcome[data-compact] .welcomeActions { grid-area: auto; }
 }
 
-@media (max-width: 700px) {
-  .welcomeActions .idToggle { grid-column: 1 / -1; justify-self: center; }
-}
