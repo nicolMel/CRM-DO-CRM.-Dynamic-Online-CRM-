@@ -401,6 +401,10 @@
   .welcome[data-compact] .welcomeCopy { display: grid; gap: 4px; padding-block: 16px; }
   .welcome[data-compact] .welcomeActions { margin: 10px 0 0; grid-template-columns: 1fr 1fr; }
   .welcome[data-compact] .idToggle { grid-column: 1 / -1; justify-self: center; }
+  /* The named areas belong to the ID-card layout; here they would stack every row in one cell. */
+  .welcome[data-compact] .welcomeCopy h1,
+  .welcome[data-compact] .welcomeCopy > p,
+  .welcome[data-compact] .welcomeActions { grid-area: auto; }
 }
 
 @media (max-width: 700px) {
