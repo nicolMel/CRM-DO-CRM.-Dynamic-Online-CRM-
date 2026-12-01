@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { UserPlus, Users, MailCheck, ShieldCheck, Trash2 } from 'lucide-react'
+import { UserPlus, Users, Trash2 } from 'lucide-react'
 import { PageHeader, InitialsBadge, EmptyState, CopyButton } from './ui.jsx'
 import { ROLES, inviteUser, removeInvite, updateMember, watchInvites } from '../services/team.js'
 
@@ -20,11 +20,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
   useEffect(() => watchInvites(list => { setInvites(list); setInviteError('') }, failure => setInviteError(failure.message)), [])
 
   const members = [...users].sort((a, b) => Number(b.is_active) - Number(a.is_active) || String(a.full_name).localeCompare(String(b.full_name)))
-  const figures = [
-    { label: 'Active users', icon: Users, value: users.filter(u => u.is_active).length },
-    { label: 'Administrators', icon: ShieldCheck, value: users.filter(u => u.is_active && u.role === 'admin').length },
-    { label: 'Waiting to sign in', icon: MailCheck, value: invites.length },
-  ]
+  const activeCount = users.filter(u => u.is_active).length
 
   async function submit(event) {
     event.preventDefault()
@@ -79,7 +75,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
 
   return (
     <>
-      <PageHeader title="Team" sub="Who can sign in, and what they can do." figures={figures} action={() => { setError(''); setAdding(true) }} actionLabel="Add user" />
+      <PageHeader title="Team" sub={`Who can sign in, and what they can do · ${activeCount} active ${activeCount === 1 ? 'user' : 'users'}`} action={() => { setError(''); setAdding(true) }} actionLabel="Add user" />
 
       {adding && (
         <section className="panel team-add">
