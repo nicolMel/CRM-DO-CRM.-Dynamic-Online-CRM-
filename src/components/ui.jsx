@@ -1,6 +1,10 @@
 // Small shared building blocks for the dashboard pages.
-import { Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Copy, Plus } from 'lucide-react'
 import { calendarDay } from './workspaceDates.js'
+import { useRate } from './exchangeRate.js'
+import { currencyOf, formatAmount, toPhp } from '../lib/currency.js'
+import { milestoneLabel } from '../lib/statements.js'
 
 /* Page header: title, one-line description, optional action, and live figures shown as summary cards. */
 export function PageHeader({ title, sub, figures = [], action, actionLabel = 'Add new' }) {
@@ -143,4 +147,60 @@ export function Pager({ pager, label = 'records' }) {
       </div>
     </nav>
   )
+}
+
+/* An amount in its own currency; USD amounts also show the current PHP equivalent underneath. */
+export function Money({ value, currency, record, inline = false }) {
+  const { rate } = useRate()
+  const code = currency ?? currencyOf(record)
+  if (code !== 'USD') return <span className="money">{formatAmount(value, 'PHP')}</span>
+  return (
+    <span className="money money-fx" data-inline={inline || undefined}>
+      <span>{formatAmount(value, 'USD')}</span>
+      <small title={`At ₱${rate.toFixed(2)} per US$1`}>({formatAmount(toPhp(value, 'USD', rate), 'PHP')})</small>
+    </span>
+  )
+}
+
+/* Copies a value (an email, a phone number) and confirms with a check mark for a moment. */
+export function CopyButton({ value, label }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
+  if (!value) return null
+  async function copy(event) {
+    event.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+      return
+    } catch { /* clipboard API blocked: try the older way */ }
+    const field = document.createElement('textarea')
+    field.value = value
+    field.setAttribute('readonly', '')
+    field.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+    document.body.append(field)
+    field.select()
+    const done = document.execCommand('copy')
+    field.remove()
+    if (done) setCopied(true)
+    else window.prompt('Copy this:', value)
+  }
+  return (
+    <button type="button" className="copy-btn" onClick={copy} aria-label={copied ? 'Copied' : label} title={copied ? 'Copied' : label} data-copied={copied || undefined}>
+      {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+    </button>
+  )
+}
+
+/* Billing statement and milestone status pill. */
+export function StatusPill({ value }) {
+  const label = milestoneLabel(value || 'Pending')
+  const tone = label === 'Paid' ? 'complete'
+    : ['Active', 'Ready to bill', 'Issued', 'Billed'].includes(label) ? 'positive'
+      : ['Cancelled', 'Delayed'].includes(label) ? 'alert' : 'neutral'
+  return <span className="pill" data-tone={tone}>{label}</span>
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isDateOnly, manilaToday } from '../lib/format.js'
+import { statementStatus } from '../lib/statements.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
@@ -27,8 +28,5 @@ export function useWorkspaceDay() {
   return day
 }
 
-export function isOverdueInvoice(invoice, today) {
-  const dueDay = calendarDay(invoice.due_date)
-  const status = String(invoice.status ?? '').trim().toLowerCase()
-  return dueDay !== null && dueDay < today && status === 'sent'
-}
+/** An issued billing statement more than 30 days after its issue date, still unpaid. */
+export const isDelayedStatement = (statement, today) => statementStatus(statement, today) === 'Delayed'

@@ -1,6 +1,7 @@
 // Milestone schedule writes. Invoiced and Paid are set by the billing service, not here.
 import { collection, doc, runTransaction, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
+import { currencyOf } from '../lib/currency.js'
 
 /** @typedef {import('../types.js').Deal} Deal */
 /** @typedef {import('../types.js').Milestone} Milestone */
@@ -13,7 +14,7 @@ export const EDITABLE_STATUSES = ['Pending', 'Ready to Invoice']
  * Saves a deal's whole schedule in one batch, so either every milestone is created or none
  * are. The rows are already checked to total exactly 100% (see lib/milestoneSchedule.js).
  * @param {Deal & { id: string }} deal
- * @param {Array<Pick<Milestone, 'name' | 'percentage' | 'amount' | 'due_date' | 'status'>>} rows
+ * @param {Array<Pick<Milestone, 'name' | 'description' | 'percentage' | 'amount' | 'due_date' | 'status'>>} rows
  */
 export async function createSchedule(deal, rows) {
   const batch = writeBatch(db)
@@ -25,8 +26,10 @@ export async function createSchedule(deal, rows) {
       client_name: deal.client_name,
       assigned_to: deal.assigned_to,
       name: row.name,
+      description: row.description ?? '',
       percentage: row.percentage,
       amount: row.amount,
+      currency: currencyOf(deal),
       due_date: row.due_date,
       status: row.status,
       invoice_id: null,
@@ -49,7 +52,7 @@ export async function changeMilestoneStatus(id, status) {
     const ref = doc(db, 'milestones', id)
     const record = (await transaction.get(ref)).data()
     if (!record || record.invoice_id || !EDITABLE_STATUSES.includes(record.status)) {
-      throw new Error('This milestone is already linked to an invoice or is closed.')
+      throw new Error('This milestone is already on a billing statement or is closed.')
     }
     transaction.update(ref, { status, updated_at: serverTimestamp() })
   })

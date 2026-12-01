@@ -1,4 +1,5 @@
-import { calendarDay, isOverdueInvoice } from './workspaceDates.js'
+import { calendarDay, isDelayedStatement } from './workspaceDates.js'
+import { isOpenStatement } from '../lib/statements.js'
 import { invoiceAmount } from '../lib/format.js'
 
 const DAYS_TO_REVIEW = 7
@@ -19,6 +20,7 @@ function amount(value) {
   return Number.isFinite(numeric) ? numeric : 0
 }
 
+/** Amounts must already be in PHP (see the Dashboard's PHP view of deals and statements). */
 export function buildWorkspaceAnalytics({ deals, invoices, milestones, today }) {
   const pipeline = { openCount: 0, openValue: 0, weightedValue: 0, wonCount: 0, lostCount: 0, winRate: null }
   const billing = { outstanding: 0, overdueCount: 0, overdueValue: 0, paidValue: 0 }
@@ -52,17 +54,16 @@ export function buildWorkspaceAnalytics({ deals, invoices, milestones, today }) 
   if (closedCount > 0) pipeline.winRate = pipeline.wonCount / closedCount
 
   for (const invoice of invoices) {
-    const status = String(invoice.status ?? '').trim().toLowerCase()
     const total = invoiceAmount(invoice)
 
-    if (status === 'paid') {
+    if (invoice.status === 'Paid') {
       billing.paidValue += total
       continue
     }
-    if (status !== 'sent') continue
+    if (!isOpenStatement(invoice)) continue
 
     billing.outstanding += total
-    if (hasWorkspaceDay && isOverdueInvoice(invoice, today)) {
+    if (hasWorkspaceDay && isDelayedStatement(invoice, today)) {
       billing.overdueCount += 1
       billing.overdueValue += total
     }

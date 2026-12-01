@@ -3,7 +3,8 @@ import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight, Check, IdC
 import WorkspaceId from './WorkspaceId.jsx'
 import { SkeletonBlock } from './ui.jsx'
 import { formatWinRate } from './workspaceAnalytics.js'
-import { calendarDay, isOverdueInvoice, useWorkspaceDay } from './workspaceDates.js'
+import { calendarDay, isDelayedStatement, useWorkspaceDay } from './workspaceDates.js'
+import { daysSinceIssue } from '../lib/statements.js'
 import { invoiceAmount, manilaToday } from '../lib/format.js'
 import styles from './DashboardOverview.module.css'
 
@@ -90,7 +91,7 @@ export function BillingChart({ invoices, formatMoney }) {
 
   for (const invoice of invoices) {
     const status = String(invoice.status ?? '').toLowerCase()
-    if (status === 'void') continue
+    if (status === 'void' || status === 'cancelled') continue
     const amount = invoiceAmount(invoice)
     const issued = monthKey(invoice.issue_date)
     if (totals[issued]) totals[issued].billed += amount
@@ -123,7 +124,7 @@ export function BillingChart({ invoices, formatMoney }) {
       </div>
 
       {billed === 0 && collected === 0 && (
-        <p className={styles.chartEmpty}>No invoices were issued or paid in the last {span} months. Bars appear here once billing starts.</p>
+        <p className={styles.chartEmpty}>No billing statements were issued or paid in the last {span} months. Bars appear here once billing starts.</p>
       )}
       <div className={styles.chart} data-empty={(billed === 0 && collected === 0) || undefined}>
         <div className={styles.axis} aria-hidden="true">
@@ -222,22 +223,20 @@ function PipelineRing({ stageSummary, selected, onSelect, formatMoney, totalDeal
 const OPEN = ['Lead', 'Qualified', 'Proposal Sent']
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** Everything waiting on someone, most urgent first: overdue, to send, to invoice, closing. */
+/** Everything waiting on someone, most urgent first: delayed payments, milestones to bill, deals closing. */
 function attentionItems({ deals, invoices, milestones, today, formatMoney }) {
   const dealById = Object.fromEntries(deals.map(deal => [deal.id, deal]))
   const items = []
   for (const invoice of invoices) {
     const deal = dealById[invoice.deal_id]
-    if (isOverdueInvoice(invoice, today)) {
-      const days = Math.round(today - calendarDay(invoice.due_date))
-      items.push({ key: 'o' + invoice.id, rank: 0, tone: 'alert', deal, title: `Invoice ${invoice.invoice_number} is ${plural(days, 'day')} overdue`, detail: `${invoice.client_name || ''} · ${formatMoney(invoiceAmount(invoice))}` })
-    } else if (invoice.status === 'Draft') {
-      items.push({ key: 'd' + invoice.id, rank: 1, deal, title: `Send invoice ${invoice.invoice_number}`, detail: `${invoice.client_name || ''} · ${formatMoney(invoiceAmount(invoice))}` })
+    if (isDelayedStatement(invoice, today)) {
+      const days = daysSinceIssue(invoice, today)
+      items.push({ key: 'o' + invoice.id, rank: 0, tone: 'alert', deal, title: `Billing statement ${invoice.invoice_number} is delayed (${plural(days, 'day')} since issued)`, detail: `${invoice.client_name || ''} · ${formatMoney(invoiceAmount(invoice))}` })
     }
   }
   for (const milestone of milestones) {
     if (milestone.status === 'Ready to Invoice' && !milestone.invoice_id) {
-      items.push({ key: 'm' + milestone.id, rank: 2, deal: dealById[milestone.deal_id], title: `Create invoice: ${milestone.name}`, detail: `${milestone.deal_title || ''} · ${formatMoney(milestone.amount)}` })
+      items.push({ key: 'm' + milestone.id, rank: 2, deal: dealById[milestone.deal_id], title: `Bill this milestone: ${milestone.name}`, detail: `${milestone.deal_title || ''} · ${formatMoney(milestone.amount)}` })
     }
   }
   for (const deal of deals) {
@@ -275,7 +274,7 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
     { name: 'Active clients', icon: Users, raw: clientCount, format: whole, note: 'Companies on record', page: 'Clients & Contacts' },
     { name: 'Open deals', icon: BriefcaseBusiness, raw: pipeline.openCount, format: whole, note: pipeline.winRate === null ? 'No closed deals yet' : `${formatWinRate(pipeline.winRate)} win rate`, tone: pipeline.winRate === null ? undefined : 'good', page: 'Sales Pipeline' },
     { name: 'Open pipeline', icon: Wallet, raw: pipeline.openValue, format: formatMoney, note: `${formatMoney(pipeline.weightedValue)} weighted`, page: 'Sales Pipeline' },
-    { name: 'Outstanding', icon: Receipt, raw: billing.outstanding, format: formatMoney, note: billing.overdueCount ? `${billing.overdueCount} overdue` : 'Nothing overdue', tone: billing.overdueCount ? 'alert' : 'good', page: 'Billing & Invoices' },
+    { name: 'Outstanding', icon: Receipt, raw: billing.outstanding, format: formatMoney, note: billing.overdueCount ? `${billing.overdueCount} delayed` : 'Nothing delayed', tone: billing.overdueCount ? 'alert' : 'good', page: 'Billing Statements' },
   ]
 
   const stageSummary = stages.map(stage => {
@@ -341,7 +340,7 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
               <header className={styles.cardHeader}>
                 <div>
                   <h2 id={attentionTitleId}>Needs attention</h2>
-                  <p className={styles.cardSub}>{attention.length ? `${plural(attention.length, 'item')} waiting, most urgent first` : 'Overdue invoices, drafts to send, and deals closing soon appear here'}</p>
+                  <p className={styles.cardSub}>{attention.length ? `${plural(attention.length, 'item')} waiting, most urgent first` : 'Delayed billing statements, milestones to bill, and deals closing soon appear here'}</p>
                 </div>
               </header>
               {attention.length === 0 ? (
@@ -350,7 +349,7 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
                 <ul className={styles.todo}>
                   {attention.slice(0, MAX_ATTENTION).map(item => (
                     <li key={item.key}>
-                      <button type="button" className={styles.todoItem} data-tone={item.tone} onClick={() => (item.deal ? onOpenDeal?.(item.deal) : onNavigate('Billing & Invoices'))}>
+                      <button type="button" className={styles.todoItem} data-tone={item.tone} onClick={() => (item.deal ? onOpenDeal?.(item.deal) : onNavigate('Billing Statements'))}>
                         <span className={styles.todoDot} aria-hidden="true" />
                         <span className={styles.queueCopy}><strong>{item.title}</strong><small>{item.detail}</small></span>
                         <ArrowRight size={16} aria-hidden="true" />

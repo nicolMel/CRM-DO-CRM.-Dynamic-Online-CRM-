@@ -1,5 +1,5 @@
 // Milestone schedule rules: a closed-won deal is billed in parts whose percentages
-// total exactly 100%, and whose peso amounts total exactly the deal value.
+// total exactly 100%, and whose amounts (in the deal's currency) total exactly the deal value.
 
 export const PRESETS = [
   { label: '30 / 40 / 30', rows: [['Downpayment', 30], ['Mid-point delivery', 40], ['Turnover', 30]] },
@@ -10,7 +10,7 @@ export const PRESETS = [
 const EPSILON = 0.001
 const cents = value => Math.round(value * 100) / 100
 let rowCounter = 0
-export const newRow = (name = '', percentage = '') => ({ key: `row-${++rowCounter}`, name, percentage: String(percentage), due_date: '', status: 'Pending' })
+export const newRow = (name = '', percentage = '') => ({ key: `row-${++rowCounter}`, name, description: '', percentage: String(percentage), due_date: '', status: 'Pending' })
 
 /** Percent already scheduled on a deal by saved milestones. */
 export const scheduledPercent = existing => cents(existing.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0))

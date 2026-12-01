@@ -33,14 +33,14 @@ function topicFacts(topic, analytics, money) {
       return [
         ['Collected revenue', money(billing.paidValue)],
         ['Outstanding', money(billing.outstanding)],
-        ['Overdue amount', money(billing.overdueValue)],
-        ['Overdue invoices', billing.overdueCount],
+        ['Delayed amount', money(billing.overdueValue)],
+        ['Delayed billing statements', billing.overdueCount],
       ]
     case 'followUps':
       return [
         ['Deals closing in the next 7 days', followUps.closingSoon],
-        ['Milestones ready to invoice', followUps.readyMilestones],
-        ['Overdue invoices', billing.overdueCount],
+        ['Milestones ready to bill', followUps.readyMilestones],
+        ['Delayed billing statements', billing.overdueCount],
       ]
     default:
       return []

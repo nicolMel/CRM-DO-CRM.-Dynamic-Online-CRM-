@@ -3,8 +3,8 @@
 
 import { test, before, beforeEach, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { collection, addDoc, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
-import { resetEmulators, createUser, clientFor, closeClients, seed } from './emulator.mjs'
+import { collection, addDoc, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
+import { resetEmulators, createAccount, createUser, clientFor, closeClients, seed } from './emulator.mjs'
 
 const allowed = async promise => { await promise }
 const denied = async promise => {
@@ -128,34 +128,137 @@ test('sales reps cannot mark a milestone Paid', async () => {
   await denied(updateDoc(doc(rep, 'milestones/m1'), { status: 'Paid' }))
 })
 
-/* ---------- Invoices ---------- */
+/* ---------- Billing statements ---------- */
 
-const invoice = (status, overrides = {}) => ({
-  invoice_number: '2026-11-001', amount: 60000, status, deal_id: 'won-deal', milestone_id: 'm1',
-  assigned_to: ids.rep, issued_by_uid: ids.rep, ...overrides,
+const statement = (status, overrides = {}) => ({
+  invoice_number: '2026-11-001', amount: 60000, currency: 'PHP', status, deal_id: 'won-deal',
+  milestone_ids: ['m1'], milestone_id: 'm1', assigned_to: ids.rep, issued_by_uid: ids.rep, ...overrides,
 })
 
-test('sales reps cannot mark an invoice Paid; admins can', async () => {
-  await seed('invoices/inv1', invoice('Sent'))
-  await denied(updateDoc(doc(rep, 'invoices/inv1'), { status: 'Paid' }))
-  await allowed(updateDoc(doc(admin, 'invoices/inv1'), { status: 'Paid', payment_reference: 'OR-1182' }))
+test('a rep can issue a statement for several ready milestones of their won deal', async () => {
+  await seed('milestones/m1', milestone('won-deal', { status: 'Ready to Invoice' }))
+  await seed('milestones/m2', milestone('won-deal', { status: 'Ready to Invoice', name: 'Midpoint', amount: 80000 }))
+  const batch = writeBatch(rep)
+  batch.set(doc(rep, 'invoices/s1'), statement('Issued', { milestone_ids: ['m1', 'm2'], amount: 140000 }))
+  batch.update(doc(rep, 'milestones/m1'), { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' })
+  batch.update(doc(rep, 'milestones/m2'), { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' })
+  await allowed(batch.commit())
 })
 
-test('sales reps can mark their own draft as sent, and nothing else', async () => {
-  await seed('invoices/draft', invoice('Draft'))
-  await denied(updateDoc(doc(rep, 'invoices/draft'), { status: 'Sent', amount: 1 }))
-  await allowed(updateDoc(doc(rep, 'invoices/draft'), { status: 'Sent' }))
+test('a statement cannot be issued for an open deal, as Paid, or without linking its milestone', async () => {
+  await seed('deals/open-deal', { title: 'Open', client_id: 'acme', stage: 'Qualified', value: 1000, assigned_to: ids.rep })
+  await seed('milestones/m1', milestone('won-deal', { status: 'Ready to Invoice' }))
+  await denied(setDoc(doc(rep, 'invoices/s1'), statement('Issued')))
+  const paid = writeBatch(rep)
+  paid.set(doc(rep, 'invoices/s2'), statement('Paid'))
+  paid.update(doc(rep, 'milestones/m1'), { status: 'Invoiced', invoice_id: 's2', invoice_number: '2026-11-001' })
+  await denied(paid.commit())
+  const wrongDeal = writeBatch(rep)
+  wrongDeal.set(doc(rep, 'invoices/s3'), statement('Issued', { deal_id: 'open-deal' }))
+  wrongDeal.update(doc(rep, 'milestones/m1'), { status: 'Invoiced', invoice_id: 's3', invoice_number: '2026-11-001' })
+  await denied(wrongDeal.commit())
 })
 
-test('paid invoices are locked, even for admins', async () => {
-  await seed('invoices/paid', invoice('Paid'))
-  await denied(updateDoc(doc(admin, 'invoices/paid'), { status: 'Void' }))
+test('a milestone cannot join a statement that does not list it', async () => {
+  await seed('milestones/m1', milestone('won-deal', { status: 'Ready to Invoice' }))
+  await seed('milestones/m9', milestone('won-deal', { status: 'Ready to Invoice' }))
+  const batch = writeBatch(rep)
+  batch.set(doc(rep, 'invoices/s1'), statement('Issued'))
+  batch.update(doc(rep, 'milestones/m1'), { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' })
+  batch.update(doc(rep, 'milestones/m9'), { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' })
+  await denied(batch.commit())
 })
 
-test("sales reps cannot see another rep's invoices", async () => {
-  await seed('invoices/theirs', invoice('Sent', { assigned_to: ids.otherRep }))
+test('issued statements cannot be edited, only paid or cancelled', async () => {
+  await seed('invoices/s1', statement('Issued'))
+  await denied(updateDoc(doc(rep, 'invoices/s1'), { amount: 1 }))
+  await denied(updateDoc(doc(admin, 'invoices/s1'), { amount: 1 }))
+  await denied(updateDoc(doc(admin, 'invoices/s1'), { status: 'Paid', amount: 1 }))
+})
+
+test('only admins can mark a statement Paid', async () => {
+  await seed('invoices/s1', statement('Issued'))
+  await denied(updateDoc(doc(rep, 'invoices/s1'), { status: 'Paid' }))
+  await allowed(updateDoc(doc(admin, 'invoices/s1'), { status: 'Paid', payment_reference: 'OR-1182', amount_php: 60000, php_rate: 1 }))
+})
+
+test('the owner can cancel their statement, and its milestones become billable again', async () => {
+  await seed('invoices/s1', statement('Issued'))
+  await seed('milestones/m1', milestone('won-deal', { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' }))
+  await denied(updateDoc(doc(otherRep, 'invoices/s1'), { status: 'Cancelled' }))
+  const batch = writeBatch(rep)
+  batch.update(doc(rep, 'invoices/s1'), { status: 'Cancelled', cancelled_by_uid: ids.rep })
+  batch.update(doc(rep, 'milestones/m1'), { status: 'Ready to Invoice', invoice_id: null, invoice_number: null })
+  await allowed(batch.commit())
+})
+
+test('a milestone cannot leave a statement that is still issued', async () => {
+  await seed('invoices/s1', statement('Issued'))
+  await seed('milestones/m1', milestone('won-deal', { status: 'Invoiced', invoice_id: 's1', invoice_number: '2026-11-001' }))
+  await denied(updateDoc(doc(rep, 'milestones/m1'), { status: 'Ready to Invoice', invoice_id: null, invoice_number: null }))
+})
+
+test('paid and cancelled statements are final, even for admins', async () => {
+  await seed('invoices/paid', statement('Paid'))
+  await seed('invoices/cancelled', statement('Cancelled'))
+  await denied(updateDoc(doc(admin, 'invoices/paid'), { status: 'Cancelled' }))
+  await denied(updateDoc(doc(admin, 'invoices/cancelled'), { status: 'Paid' }))
+})
+
+test('older Sent statements can still be paid or cancelled', async () => {
+  await seed('invoices/old', statement('Sent', { milestone_ids: null }))
+  await allowed(updateDoc(doc(admin, 'invoices/old'), { status: 'Cancelled' }))
+})
+
+test("sales reps cannot see another rep's statements", async () => {
+  await seed('invoices/theirs', statement('Issued', { assigned_to: ids.otherRep }))
   await denied(getDoc(doc(rep, 'invoices/theirs')))
   await allowed(getDoc(doc(otherRep, 'invoices/theirs')))
+})
+
+test('deal currency must be PHP or USD', async () => {
+  await allowed(addDoc(collection(rep, 'deals'), { title: 'Export', stage: 'Lead', value: 5000, currency: 'USD', assigned_to: ids.rep }))
+  await denied(addDoc(collection(rep, 'deals'), { title: 'Euro', stage: 'Lead', value: 5000, currency: 'EUR', assigned_to: ids.rep }))
+})
+
+/* ---------- Deal notes and activity ---------- */
+
+test('reps can add notes to their own deals only, in their own name', async () => {
+  await allowed(addDoc(collection(rep, 'deals/rep-deal/activity'), { type: 'note', text: 'Called the client', author_uid: ids.rep }))
+  await denied(addDoc(collection(rep, 'deals/rep-deal/activity'), { type: 'note', text: 'Spoofed', author_uid: ids.otherRep }))
+  await denied(addDoc(collection(rep, 'deals/other-deal/activity'), { type: 'note', text: 'Not mine', author_uid: ids.rep }))
+  await denied(getDocs(collection(rep, 'deals/other-deal/activity')))
+  await allowed(getDocs(collection(admin, 'deals/other-deal/activity')))
+})
+
+test('notes cannot be edited or deleted', async () => {
+  await seed('deals/rep-deal/activity/n1', { type: 'note', text: 'First call', author_uid: ids.rep })
+  await denied(updateDoc(doc(rep, 'deals/rep-deal/activity/n1'), { text: 'Changed' }))
+  await denied(deleteDoc(doc(rep, 'deals/rep-deal/activity/n1')))
+})
+
+/* ---------- Adding users ---------- */
+
+test('only admins can add people to the team', async () => {
+  await denied(setDoc(doc(rep, 'invites/new@eacomm.test'), { email: 'new@eacomm.test', full_name: 'New Person', role: 'admin' }))
+  await allowed(setDoc(doc(admin, 'invites/new@eacomm.test'), { email: 'new@eacomm.test', full_name: 'New Person', role: 'sales_rep' }))
+  await denied(setDoc(doc(admin, 'invites/bad@eacomm.test'), { email: 'bad@eacomm.test', full_name: 'Bad', role: 'owner' }))
+  await denied(getDocs(collection(rep, 'invites')))
+})
+
+test('an invited person creates their own profile with the invited role, and nobody else can', async () => {
+  await seed('invites/new@eacomm.test', { email: 'new@eacomm.test', full_name: 'New Person', role: 'sales_rep' })
+  const uid = await createAccount('new@eacomm.test', { verified: true })
+  const person = await clientFor('new@eacomm.test')
+  await denied(setDoc(doc(person, `users/${uid}`), { full_name: 'New Person', email: 'new@eacomm.test', role: 'admin', is_active: true }))
+  const batch = writeBatch(person)
+  batch.set(doc(person, `users/${uid}`), { full_name: 'New Person', email: 'new@eacomm.test', role: 'sales_rep', is_active: true })
+  batch.delete(doc(person, 'invites/new@eacomm.test'))
+  await allowed(batch.commit())
+
+  const strangerUid = await createAccount('stranger@eacomm.test', { verified: true })
+  const stranger = await clientFor('stranger@eacomm.test')
+  await denied(setDoc(doc(stranger, `users/${strangerUid}`), { full_name: 'Stranger', email: 'stranger@eacomm.test', role: 'sales_rep', is_active: true }))
 })
 
 /* ---------- Invoice number counter ---------- */

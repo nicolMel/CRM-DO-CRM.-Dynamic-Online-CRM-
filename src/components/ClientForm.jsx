@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, Trash2, Star } from 'lucide-react'
 import { MAX_CONTACTS, blankContact, contactsOf, normalizeContacts } from '../lib/contacts.js'
+import { ADDRESS_FIELDS, addressFieldsOf } from '../lib/address.js'
 
 /* Company details plus a list of contacts, one of them marked primary. */
 export default function ClientForm({ client, onSave, onCancel }) {
@@ -9,6 +10,7 @@ export default function ClientForm({ client, onSave, onCancel }) {
     return existing.length ? existing : [blankContact(true)]
   })
   const [saving, setSaving] = useState(false)
+  const address = addressFieldsOf(client)
 
   const update = (id, field, value) => setContacts(list => list.map(c => (c.id === id ? { ...c, [field]: value } : c)))
   const makePrimary = id => setContacts(list => list.map(c => ({ ...c, is_primary: c.id === id })))
@@ -28,7 +30,7 @@ export default function ClientForm({ client, onSave, onCancel }) {
         company_name: form.get('company_name'),
         industry: form.get('industry'),
         tin: form.get('tin'),
-        address: form.get('address'),
+        ...Object.fromEntries(ADDRESS_FIELDS.map(([key]) => [key, form.get(key)])),
       }, normalizeContacts(contacts))
     } finally {
       setSaving(false)
@@ -40,7 +42,13 @@ export default function ClientForm({ client, onSave, onCancel }) {
       <label className="field"><span>Company name</span><input name="company_name" required defaultValue={client?.company_name} /></label>
       <label className="field"><span>Industry</span><input name="industry" defaultValue={client?.industry} /></label>
       <label className="field"><span>TIN</span><input name="tin" defaultValue={client?.tin} /></label>
-      <label className="field"><span>Business address</span><input name="address" defaultValue={client?.address} /></label>
+      <fieldset className="address-editor">
+        <legend><span>Business address</span><small>Printed on billing statements in this order</small></legend>
+        {ADDRESS_FIELDS.map(([key, label]) => (
+          <label key={key} className="field"><span>{label}</span><input name={key} defaultValue={address[key]} autoComplete="off"
+            placeholder={{ address_street: 'e.g. 11th Floor CyberOne Bldg., Eastwood Ave.', address_barangay: 'e.g. Bagumbayan', address_city: 'e.g. Quezon City', address_country: 'e.g. Philippines' }[key]} /></label>
+        ))}
+      </fieldset>
 
       <fieldset className="contacts-editor">
         <legend>

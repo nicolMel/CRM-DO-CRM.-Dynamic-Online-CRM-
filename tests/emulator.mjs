@@ -43,8 +43,8 @@ export async function resetEmulators() {
   await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' })
 }
 
-/** Creates an Auth account and returns its uid. */
-export async function createAccount(email) {
+/** Creates an Auth account and returns its uid. `verified` marks the email as confirmed (as Google does). */
+export async function createAccount(email, { verified = false } = {}) {
   const response = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -52,6 +52,14 @@ export async function createAccount(email) {
   })
   const body = await response.json()
   if (!response.ok) throw new Error(`Creating ${email} failed: ${JSON.stringify(body)}`)
+  if (verified) {
+    const update = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: body.localId, emailVerified: true }),
+    })
+    if (!update.ok) throw new Error(`Verifying ${email} failed: ${await update.text()}`)
+  }
   return body.localId
 }
 

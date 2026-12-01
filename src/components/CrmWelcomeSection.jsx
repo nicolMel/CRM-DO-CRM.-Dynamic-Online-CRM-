@@ -18,7 +18,7 @@ export default function CrmWelcomeSection({ appearance, destination, onDestinati
       <div className={styles.layout}>
         <div className={styles.hero}>
           <div className={styles.intro}>
-            <h1 id="crm-welcome-title">From first contact to final invoice.</h1>
+            <h1 id="crm-welcome-title">From first contact to final payment.</h1>
             <p>Manage client relationships, sales deals, and project billing in one workspace.</p>
           </div>
 

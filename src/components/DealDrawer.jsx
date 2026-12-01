@@ -1,19 +1,22 @@
-import { useEffect } from 'react'
-import { X, Pencil, ArrowRight, Check, FileDown, Trophy, CircleSlash } from 'lucide-react'
-import { InitialsBadge, DueChip } from './ui.jsx'
+import { useEffect, useState } from 'react'
+import { X, Pencil, ArrowRight, Check, FileDown, Trophy, CircleSlash, MessageSquare, ArrowRightLeft, Send } from 'lucide-react'
+import { InitialsBadge, DueChip, Money, StatusPill } from './ui.jsx'
 import { invoiceAmount } from '../lib/format.js'
+import { isOpenStatement, milestoneLabel } from '../lib/statements.js'
+import { MAX_NOTE_LENGTH, addNote, watchActivity } from '../services/deals.js'
 
 const OPEN_STAGES = ['Lead', 'Qualified', 'Proposal Sent']
-const STEP_LABELS = ['Won', 'Scheduled', 'Invoiced', 'Paid']
+const STEP_LABELS = ['Won', 'Scheduled', 'Billed', 'Paid']
 const share = list => Math.round(list.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0) * 100) / 100
 
 /**
  * Everything about one deal in one place: its details, how far its billing has come,
- * the single next step with the button that does it, and every milestone with its invoice.
+ * the single next step with the button that does it, every milestone payment with its
+ * billing statement, and the deal's notes and stage history.
  */
 export default function DealDrawer({
-  deal, milestones, invoices, ownerName, today, isAdmin, busy, formatMoney, formatDate, statusFor,
-  onClose, onEdit, onMoveStage, onSchedule, onMilestoneStatus, onCreateInvoice, onMarkSent, onRecordPayment, onDownload,
+  deal, milestones, statements, ownerName, today, isAdmin, busy, formatDate, statusFor, author,
+  onClose, onEdit, onMoveStage, onSchedule, onMilestoneStatus, onCreateStatement, onMarkPaid, onCancelStatement, onDownload,
 }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose() }
@@ -21,16 +24,16 @@ export default function DealDrawer({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const invoiceFor = milestone => invoices.find(invoice => invoice.id === milestone.invoice_id || invoice.milestone_id === milestone.id)
+  const statementFor = milestone => statements.find(s => s.id === milestone.invoice_id)
   const ordered = [...milestones].sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
   const scheduled = share(milestones)
-  const invoicedShare = share(milestones.filter(m => ['Invoiced', 'Paid'].includes(m.status)))
+  const billedShare = share(milestones.filter(m => ['Invoiced', 'Paid'].includes(m.status)))
   const paidShare = share(milestones.filter(m => m.status === 'Paid'))
   const won = deal.stage === 'Closed Won'
   const lost = deal.stage === 'Closed Lost'
-  const reached = [won, won && scheduled >= 100, won && scheduled > 0 && invoicedShare >= 100, won && scheduled > 0 && paidShare >= 100]
-
-  const next = nextStep({ deal, ordered, invoiceFor, scheduled, isAdmin, statusFor })
+  const reached = [won, won && scheduled >= 100, won && scheduled > 0 && billedShare >= 100, won && scheduled > 0 && paidShare >= 100]
+  const next = nextStep({ deal, ordered, statements, scheduled, isAdmin, statusFor })
+  const live = statements.filter(s => statusFor(s) !== 'Cancelled')
 
   return (
     <div className="drawer-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
@@ -44,11 +47,12 @@ export default function DealDrawer({
         </header>
 
         <dl className="drawer-facts">
-          <div><dt>Value</dt><dd className="drawer-value">{formatMoney(deal.value)}</dd></div>
+          <div><dt>Value</dt><dd className="drawer-value"><Money value={deal.value} record={deal} /></dd></div>
           <div><dt>Stage</dt><dd><span className="pill" data-tone={won ? 'complete' : lost ? 'alert' : 'positive'}>{deal.stage}</span></dd></div>
           <div><dt>Owner</dt><dd className="drawer-owner"><InitialsBadge name={ownerName} size={22} round />{ownerName}</dd></div>
           <div><dt>Expected close</dt><dd>{formatDate(deal.expected_close)}{OPEN_STAGES.includes(deal.stage) && <> <DueChip value={deal.expected_close} today={today} label="Closes" lateLabel="past close date" /></>}</dd></div>
           <div><dt>Probability</dt><dd>{Number(deal.probability) || 0}%</dd></div>
+          <div><dt>Currency</dt><dd>{deal.currency === 'USD' ? 'USD' : 'PHP'}</dd></div>
         </dl>
         <button type="button" className="outline drawer-edit" onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Edit deal</button>
 
@@ -71,7 +75,7 @@ export default function DealDrawer({
               <div className="next-actions">
                 {next.actions.map(action => (
                   <button key={action.label} type="button" className={action.secondary ? 'outline' : 'primary'} disabled={busy}
-                    onClick={() => runAction(action, { onMoveStage, onSchedule, onMilestoneStatus, onCreateInvoice, onMarkSent, onRecordPayment })}>
+                    onClick={() => runAction(action, { onMoveStage, onSchedule, onMilestoneStatus, onCreateStatement, onMarkPaid })}>
                     {action.icon === 'won' && <Trophy size={15} aria-hidden="true" />}
                     {action.icon === 'lost' && <CircleSlash size={15} aria-hidden="true" />}
                     {action.label}
@@ -86,33 +90,27 @@ export default function DealDrawer({
         {won && (
           <section className="drawer-section">
             <header>
-              <h3>Payment schedule</h3>
+              <h3>Milestone payments</h3>
               <span>{scheduled}% scheduled · {paidShare}% paid</span>
             </header>
             {ordered.length === 0 ? (
-              <p className="drawer-empty">No milestones yet.</p>
+              <p className="drawer-empty">No milestone payments yet.</p>
             ) : (
               <ul className="drawer-milestones">
                 {ordered.map(milestone => {
-                  const invoice = invoiceFor(milestone)
-                  const invoiceStatus = invoice ? statusFor(invoice) : null
+                  const statement = statementFor(milestone)
                   return (
                     <li key={milestone.id}>
                       <div className="ms-main">
                         <b>{milestone.name}</b>
+                        {milestone.description && <small className="ms-desc">{milestone.description}</small>}
                         <small>{Number(milestone.percentage)}% · due {formatDate(milestone.due_date)}</small>
                       </div>
                       <div className="ms-side">
-                        <strong>{formatMoney(milestone.amount)}</strong>
-                        <span className="pill" data-tone={milestone.status === 'Paid' ? 'complete' : milestone.status === 'Pending' ? 'neutral' : 'positive'}>{milestone.status}</span>
+                        <strong><Money value={milestone.amount} record={deal} /></strong>
+                        <span className="pill" data-tone={milestone.status === 'Paid' ? 'complete' : milestone.status === 'Pending' ? 'neutral' : 'positive'}>{milestoneLabel(milestone.status)}</span>
                       </div>
-                      {invoice && (
-                        <div className="ms-invoice">
-                          <span>Invoice {invoice.invoice_number} · <span className="pill" data-tone={invoiceStatus === 'Paid' ? 'complete' : ['Overdue', 'Void'].includes(invoiceStatus) ? 'alert' : invoiceStatus === 'Sent' ? 'positive' : 'neutral'}>{invoiceStatus}</span></span>
-                          {invoiceStatus === 'Sent' || invoiceStatus === 'Overdue' ? <DueChip value={invoice.due_date} today={today} /> : null}
-                          <button type="button" className="icon-btn" onClick={() => onDownload(invoice)} aria-label={`Download ${invoice.invoice_number} as PDF`} title="Download PDF"><FileDown size={15} /></button>
-                        </div>
-                      )}
+                      {statement && <span className="ms-invoice">On billing statement {statement.invoice_number}</span>}
                     </li>
                   )
                 })}
@@ -121,14 +119,100 @@ export default function DealDrawer({
           </section>
         )}
 
-        {invoices.length > 0 && (
-          <p className="drawer-total">
-            Invoiced {formatMoney(invoices.filter(i => statusFor(i) !== 'Void').reduce((sum, i) => sum + invoiceAmount(i), 0))}
-            {' · '}collected {formatMoney(invoices.filter(i => i.status === 'Paid').reduce((sum, i) => sum + invoiceAmount(i), 0))}
-          </p>
+        {statements.length > 0 && (
+          <section className="drawer-section">
+            <header>
+              <h3>Billing statements</h3>
+              <span>
+                Billed <Money value={live.reduce((sum, s) => sum + invoiceAmount(s), 0)} record={deal} inline />
+                {' · '}paid <Money value={live.filter(s => statusFor(s) === 'Paid').reduce((sum, s) => sum + invoiceAmount(s), 0)} record={deal} inline />
+              </span>
+            </header>
+            <ul className="drawer-milestones">
+              {[...statements].sort((a, b) => String(b.issue_date).localeCompare(String(a.issue_date))).map(statement => {
+                const status = statusFor(statement)
+                return (
+                  <li key={statement.id}>
+                    <div className="ms-main">
+                      <b>{statement.invoice_number}</b>
+                      <small>{statement.milestone_title || 'Milestone payment'}</small>
+                      <small>Issued {formatDate(statement.issue_date)} · due {formatDate(statement.due_date)}</small>
+                    </div>
+                    <div className="ms-side">
+                      <strong><Money value={invoiceAmount(statement)} record={statement} /></strong>
+                      <StatusPill value={status} />
+                    </div>
+                    <div className="ms-invoice statement-actions">
+                      <button type="button" className="small-action" onClick={() => onDownload(statement)}><FileDown size={14} aria-hidden="true" /> Download billing</button>
+                      {isAdmin && isOpenStatement(statement) && <button type="button" className="small-action" disabled={busy} onClick={() => onMarkPaid(statement)}>Mark as Paid</button>}
+                      {isOpenStatement(statement) && <button type="button" className="small-action danger" disabled={busy} onClick={() => onCancelStatement(statement)}>Cancel</button>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         )}
+
+        <ActivityLog dealId={deal.id} author={author} formatDate={formatDate} />
       </aside>
     </div>
+  )
+}
+
+/* Notes and stage changes for one deal, newest first. Listens only while the drawer is open. */
+function ActivityLog({ dealId, author, formatDate }) {
+  const [entries, setEntries] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [text, setText] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => watchActivity(dealId, list => { setEntries(list); setLoadError('') }, failure => setLoadError(failure.message)), [dealId])
+
+  async function submit(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      await addNote(dealId, text, author)
+      setText('')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const when = value => {
+    const date = value?.toDate?.()
+    return date ? `${formatDate(date)} · ${date.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' })}` : 'Just now'
+  }
+
+  return (
+    <section className="drawer-section">
+      <header><h3>Notes &amp; activity</h3><span>{entries ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}` : ''}</span></header>
+      <form className="note-form" onSubmit={submit}>
+        <textarea value={text} onChange={e => setText(e.target.value)} maxLength={MAX_NOTE_LENGTH} rows={2} placeholder="Add a note: a call, a meeting, what the client asked for…" aria-label="New note" />
+        <button type="submit" className="primary" disabled={saving || !text.trim()}><Send size={14} aria-hidden="true" /> {saving ? 'Saving…' : 'Add note'}</button>
+      </form>
+      {error && <p className="form-note" role="alert">{error}</p>}
+      {loadError ? <p className="drawer-empty">Could not load notes: {loadError}</p>
+        : entries === null ? <p className="drawer-empty">Loading notes…</p>
+          : entries.length === 0 ? <p className="drawer-empty">No notes yet. Stage changes are recorded here automatically.</p> : (
+            <ol className="activity-list">
+              {entries.map(entry => (
+                <li key={entry.id} data-type={entry.type}>
+                  <span className="activity-icon" aria-hidden="true">{entry.type === 'stage' ? <ArrowRightLeft size={13} /> : <MessageSquare size={13} />}</span>
+                  <div>
+                    <p>{entry.text}</p>
+                    <small>{entry.author_name || 'Someone'} · {when(entry.created_at)}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+    </section>
   )
 }
 
@@ -137,16 +221,15 @@ function runAction(action, handlers) {
   if (kind === 'stage') handlers.onMoveStage(payload)
   else if (kind === 'schedule') handlers.onSchedule()
   else if (kind === 'ready') handlers.onMilestoneStatus(payload, 'Ready to Invoice')
-  else if (kind === 'invoice') handlers.onCreateInvoice(payload)
-  else if (kind === 'send') handlers.onMarkSent(payload)
-  else if (kind === 'pay') handlers.onRecordPayment(payload)
+  else if (kind === 'statement') handlers.onCreateStatement(payload)
+  else if (kind === 'pay') handlers.onMarkPaid(payload)
 }
 
 /** The one thing to do next for this deal, from closing it through to the last payment. */
-function nextStep({ deal, ordered, invoiceFor, scheduled, isAdmin, statusFor }) {
+function nextStep({ deal, ordered, statements, scheduled, isAdmin, statusFor }) {
   if (OPEN_STAGES.includes(deal.stage)) {
     return {
-      text: 'Close this deal. Once it is won, you can schedule its payments here.',
+      text: 'Close this deal. Once it is won, you can create its milestone payments here.',
       actions: [
         { label: 'Mark Closed Won', kind: 'stage', payload: 'Closed Won', icon: 'won' },
         { label: 'Mark Closed Lost', kind: 'stage', payload: 'Closed Lost', icon: 'lost', secondary: true },
@@ -156,21 +239,26 @@ function nextStep({ deal, ordered, invoiceFor, scheduled, isAdmin, statusFor }) 
   if (deal.stage === 'Closed Lost') return { tone: 'muted', text: 'This deal was lost, so there is nothing to bill.' }
   if (scheduled < 100) {
     return {
-      text: scheduled === 0 ? 'Schedule how this deal will be paid (for example 30 / 40 / 30).' : `Only ${scheduled}% is scheduled. Schedule the remaining ${Math.round((100 - scheduled) * 100) / 100}%.`,
-      actions: [{ label: 'Schedule milestones', kind: 'schedule' }],
+      text: scheduled === 0 ? 'Create the milestone payments for this deal (for example 30 / 40 / 30).' : `Only ${scheduled}% is scheduled. Add milestone payments for the remaining ${Math.round((100 - scheduled) * 100) / 100}%.`,
+      actions: [{ label: 'Create milestone payments', kind: 'schedule' }],
     }
   }
-  for (const milestone of ordered) {
-    const invoice = invoiceFor(milestone)
-    const status = invoice ? statusFor(invoice) : null
-    if (status === 'Draft') return { text: `Send invoice ${invoice.invoice_number} (${milestone.name}) to the client, then mark it sent.`, actions: [{ label: 'Mark sent', kind: 'send', payload: invoice }] }
-    if (status === 'Sent' || status === 'Overdue') {
-      return isAdmin
-        ? { tone: status === 'Overdue' ? 'alert' : undefined, text: `${status === 'Overdue' ? 'Overdue: record' : 'Record'} the payment for invoice ${invoice.invoice_number} (${milestone.name}) when it arrives.`, actions: [{ label: 'Record payment', kind: 'pay', payload: invoice }] }
-        : { tone: status === 'Overdue' ? 'alert' : 'muted', text: `Waiting for the client to pay invoice ${invoice.invoice_number}. An administrator records the payment.` }
-    }
-    if (milestone.status === 'Ready to Invoice' && !milestone.invoice_id) return { text: `Create the invoice for "${milestone.name}".`, actions: [{ label: 'Create invoice', kind: 'invoice', payload: milestone }] }
-    if (milestone.status === 'Pending') return { text: `When "${milestone.name}" is due for billing, mark it ready to invoice.`, actions: [{ label: 'Mark ready to invoice', kind: 'ready', payload: milestone }] }
+  const waiting = statements.filter(isOpenStatement).sort((a, b) => String(a.issue_date).localeCompare(String(b.issue_date)))
+  if (waiting.length) {
+    const statement = waiting[0]
+    const delayed = statusFor(statement) === 'Delayed'
+    return isAdmin
+      ? { tone: delayed ? 'alert' : undefined, text: `${delayed ? 'Delayed: billing statement' : 'Billing statement'} ${statement.invoice_number} is waiting for payment. Mark it paid once the client pays.`, actions: [{ label: 'Mark as Paid', kind: 'pay', payload: statement }] }
+      : { tone: delayed ? 'alert' : 'muted', text: `Waiting for the client to pay billing statement ${statement.invoice_number}. An administrator marks it paid.` }
   }
-  return { tone: 'done', text: 'Every milestone is invoiced and paid. This deal is fully billed.' }
+  const ready = ordered.filter(m => m.status === 'Ready to Invoice' && !m.invoice_id)
+  if (ready.length) {
+    return {
+      text: ready.length === 1 ? `Issue a billing statement for "${ready[0].name}".` : `${ready.length} milestones are ready to bill. Issue one billing statement for them.`,
+      actions: [{ label: 'Create billing statement', kind: 'statement', payload: ready[0] }],
+    }
+  }
+  const pending = ordered.find(m => m.status === 'Pending')
+  if (pending) return { text: `When "${pending.name}" is due for billing, mark it ready to bill.`, actions: [{ label: 'Mark ready to bill', kind: 'ready', payload: pending }] }
+  return { tone: 'done', text: 'Every milestone is billed and paid. This deal is fully billed.' }
 }

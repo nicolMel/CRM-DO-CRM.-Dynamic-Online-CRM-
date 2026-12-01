@@ -127,3 +127,17 @@
   .lp-help { margin-top: clamp(10px, 2.2svh, 20px); font-size: clamp(14px, 1.8svh, 16px); }
   .lp-foot { padding-block: 6px clamp(8px, 1.4svh, 14px); }
 }
+
+/* Google sign-in and the emailed-link step */
+.lp-or { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.lp-or::before, .lp-or::after { content: ""; flex: 1; height: 1px; background: var(--panel-line); }
+.lp-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--control-line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 650 15px/1 inherit; font-family: inherit; cursor: pointer; transition: background-color .18s, border-color .18s; }
+.lp-google:hover { background: var(--paper); border-color: var(--deep); }
+.lp-google:disabled { opacity: .6; cursor: wait; }
+.lp-verify-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 18px 0 2px; border-radius: 18px; background: var(--soft); color: var(--deep); }
+.lp-sub b { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+@media (min-width: 901px) {
+  .lp-card > .lp-help:has(.lp-link) { margin-top: clamp(8px, 1.4svh, 14px); }
+  .lp-or { margin-top: clamp(8px, 1.6svh, 14px); }
+  .lp-google { min-height: clamp(42px, 5.8svh, 54px); margin-top: clamp(8px, 1.4svh, 12px); }
+}

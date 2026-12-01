@@ -93,7 +93,7 @@ const S = {
   title: 1, subtitle: 2, head: 3, headNum: 4,
   text: 5, strong: 6, money: 7, date: 8, percent: 9, int: 10,
   totalLabel: 11, totalMoney: 12, totalInt: 13,
-  positive: 14, complete: 15, alert: 16, neutral: 17, headCenter: 18,
+  positive: 14, complete: 15, alert: 16, neutral: 17, headCenter: 18, amount: 19,
 }
 
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -129,7 +129,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <border><left/><right/><top style="medium"><color rgb="FF1F3D1B"/></top><bottom/><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="19">
+<cellXfs count="20">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>
@@ -149,6 +149,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`
@@ -176,8 +177,8 @@ export function excelDate(value) {
   return (Date.UTC(y, m - 1, d) - EXCEL_EPOCH) / 86400000
 }
 
-const TYPE_STYLE = { text: S.text, strong: S.strong, money: S.money, date: S.date, percent: S.percent, int: S.int }
-const NUMERIC = new Set(['money', 'percent', 'int'])
+const TYPE_STYLE = { text: S.text, strong: S.strong, money: S.money, date: S.date, percent: S.percent, int: S.int, amount: S.amount }
+const NUMERIC = new Set(['money', 'percent', 'int', 'amount'])
 
 function cell(ref, value, style) {
   if (value == null || value === '') return `<c r="${ref}" s="${style}"/>`
@@ -186,7 +187,8 @@ function cell(ref, value, style) {
 }
 
 /**
- * columns: [{ header, width, type: 'text'|'strong'|'money'|'date'|'percent'|'int'|'status', total?: 'sum'|'count' }]
+ * columns: [{ header, width, type: 'text'|'strong'|'money'|'amount'|'date'|'percent'|'int'|'status', total?: 'sum'|'count' }]
+ * ('money' is PHP with the ₱ sign; 'amount' is a plain 2-decimal number for any currency)
  * rows: arrays of raw values (numbers for money/percent/int, date input for date)
  * tone: (value) => 'positive'|'complete'|'alert'|'neutral', used for 'status' columns
  */

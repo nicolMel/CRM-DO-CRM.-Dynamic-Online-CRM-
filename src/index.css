@@ -1054,3 +1054,106 @@ body { margin: 0; min-width: 320px; }
 .app-shell .report-mini span { color: var(--muted); font-size: var(--text-caption); font-weight: 600; }
 .app-shell .report-mini b { font-size: 1.3rem; font-weight: 800; }
 @media (max-width: 1000px) { .app-shell .report-grid-even { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Week 2: currencies, copy buttons, Client 360, billing statements, notes, team ---------- */
+.app-shell .money-fx { display: inline-grid; gap: 1px; line-height: 1.25; }
+.app-shell .money-fx small { color: var(--muted); font-size: var(--text-caption); font-weight: 500; white-space: nowrap; }
+.app-shell .money-fx[data-inline] { display: inline; }
+.app-shell .money-fx[data-inline] small { margin-left: 4px; }
+.app-shell .deal-card strong .money-fx small { font-size: 11.5px; }
+
+.app-shell .copy-line { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.app-shell .copy-line > a { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; }
+.app-shell td .copy-line > a { color: var(--green); }
+.app-shell .copy-line > a:hover { text-decoration: underline; }
+.app-shell td .copy-line { display: flex; }
+.app-shell .copy-btn { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
+.app-shell .copy-btn:hover { border-color: var(--panel-line); background: var(--surface); color: var(--deep); }
+.app-shell .copy-btn[data-copied] { color: var(--green); }
+
+.app-shell .link-button { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.app-shell .link-button:hover b { color: var(--green); text-decoration: underline; }
+.app-shell .link-button + small { display: block; }
+
+.app-shell .address-editor { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; min-width: 0; margin: 6px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); }
+.app-shell .address-editor legend { display: contents; }
+.app-shell .address-editor legend span { grid-column: 1 / -1; display: block; font-size: var(--text-body); font-weight: 700; color: var(--ink); }
+.app-shell .address-editor legend small { grid-column: 1 / -1; display: block; margin: -6px 0 2px; color: var(--muted); font-size: var(--text-caption); }
+.app-shell .address-editor .field:first-of-type { grid-column: 1 / -1; }
+
+.app-shell .client-drawer-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.app-shell .drawer-facts .span-2 { grid-column: 1 / -1; }
+.app-shell .address-lines { display: grid !important; gap: 1px !important; font-weight: 500 !important; }
+.app-shell .drawer-contacts { grid-template-columns: 1fr; }
+.app-shell .drawer-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .drawer-list-item, .app-shell .drawer-list-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; }
+.app-shell .drawer-list-item { cursor: pointer; transition: border-color .15s, background-color .15s; }
+.app-shell .drawer-list-item:hover { border-color: var(--control-line); background: var(--paper); }
+.app-shell .drawer-list-item > span:first-child, .app-shell .drawer-list-row > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.app-shell .drawer-list small { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .drawer-list-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.app-shell .ms-desc { display: block; color: var(--ink) !important; opacity: .8; }
+.app-shell .statement-actions { gap: 6px; }
+.app-shell .statement-actions .small-action, .app-shell .statement-row-actions .small-action { margin: 0; }
+.app-shell .small-action.danger { color: var(--red-ink); }
+.app-shell .small-action.danger:hover { border-color: #d8000059; background: var(--red-tint); }
+.app-shell .small-action[data-tone="positive"] { color: var(--green); }
+.app-shell .statement-row-actions { white-space: nowrap; }
+.app-shell .statement-row-actions { min-width: 140px; }
+.app-shell .statement-row-actions .small-action { display: flex; justify-content: center; width: 100%; margin: 0 0 6px; }
+.app-shell .statement-row-actions .small-action:last-child { margin-bottom: 0; }
+
+.app-shell .note-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.app-shell .note-form textarea { min-height: 44px; padding: 10px 12px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; resize: vertical; }
+.app-shell .note-form textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px var(--focus-tint); outline: 0; background: var(--surface); }
+.app-shell .activity-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.app-shell .activity-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.app-shell .activity-list li:last-child { border-bottom: 0; }
+.app-shell .activity-icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--green-tint); color: var(--green); }
+.app-shell .activity-list li[data-type="stage"] .activity-icon { background: var(--soft); color: var(--muted); }
+.app-shell .activity-list p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.app-shell .activity-list li[data-type="stage"] p { color: var(--muted); font-size: var(--text-detail); }
+.app-shell .activity-list small { color: var(--muted); font-size: var(--text-caption); }
+
+.app-shell .modal:has(.statement-form) { width: min(640px, 100%); }
+.app-shell .statement-milestones { grid-column: 1 / -1; display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.app-shell .statement-milestones legend { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-weight: 700; }
+.app-shell .statement-milestones legend small { color: var(--muted); font-size: var(--text-caption); font-weight: 500; }
+.app-shell .statement-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--surface); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.app-shell .statement-pick[data-picked] { border-color: #2f652966; background: var(--green-tint); }
+.app-shell .statement-pick input { width: 18px; height: 18px; accent-color: var(--green); }
+.app-shell .statement-pick-main { display: grid; gap: 2px; min-width: 0; }
+.app-shell .statement-pick-main small { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .statement-dates { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 4px 16px; align-items: end; }
+.app-shell .statement-dates .form-note { margin: 0 0 10px; }
+.app-shell .statement-total { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
+.app-shell .statement-total span { color: var(--muted); font-size: var(--text-detail); font-weight: 600; }
+.app-shell .statement-total b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.app-shell .payment-summary { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
+.app-shell .payment-summary span { color: var(--muted); font-size: var(--text-detail); font-weight: 600; }
+
+.app-shell .schedule-name { display: grid; gap: 6px; }
+.app-shell .schedule-row .schedule-desc-input { font-size: var(--text-detail); }
+.app-shell .schedule-desc { display: block; color: var(--muted); font-weight: 500; font-size: var(--text-caption); }
+.app-shell .schedule-row.is-locked [role="cell"]:first-child:has(.schedule-desc) { flex-wrap: wrap; }
+
+.app-shell .value-currency { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
+
+.app-shell .team-add { margin-bottom: 16px; }
+.app-shell .team-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 0 0; }
+.app-shell .team-form .form-actions, .app-shell .team-form .form-note { grid-column: 1 / -1; }
+.app-shell tr[data-inactive] td { color: var(--muted); }
+
+@media (max-width: 700px) {
+  .app-shell .address-editor, .app-shell .team-form, .app-shell .statement-dates { grid-template-columns: 1fr; }
+  .app-shell .note-form { grid-template-columns: 1fr; }
+  .app-shell .statement-row-actions { justify-content: flex-start; }
+  .app-shell .drawer-list-row { flex-wrap: wrap; }
+}
+.app-shell .statement-form select { width: 100%; }
+.app-shell td .copy-line > a, .app-shell td .copy-line > small { white-space: nowrap; overflow-wrap: normal; }
+.app-shell .ms-main small { display: block; }
+.app-shell .drawer-section > header { flex-wrap: wrap; }
+.app-shell .drawer-section h3 { white-space: nowrap; }
+.app-shell .panel + .table-wrap, .app-shell .team-add + .table-wrap { margin-top: 16px; }
+.app-shell .money-fx > span, .app-shell .money { white-space: nowrap; }

@@ -1,10 +1,11 @@
 import { Fragment, useState } from 'react'
 import { ChevronDown, Pencil, Archive, Star, Mail, Phone } from 'lucide-react'
 import { contactsOf, primaryContactOf } from '../lib/contacts.js'
-import { InitialsBadge } from './ui.jsx'
+import { addressText } from '../lib/address.js'
+import { CopyButton, InitialsBadge } from './ui.jsx'
 
 /* One client in the directory table; the contact count opens every contact underneath. */
-export default function ClientRow({ client, columns, formatMoney, canArchive, onEdit, onArchive, status }) {
+export default function ClientRow({ client, columns, formatMoney, canArchive, onEdit, onArchive, onOpen, status }) {
   const [open, setOpen] = useState(false)
   const contacts = contactsOf(client)
   const primary = primaryContactOf(client)
@@ -16,12 +17,18 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
         <td data-label="Company">
           <span className="company-cell">
             <InitialsBadge name={client.company_name} />
-            <span><b>{client.company_name}</b><small>{client.address || 'No address on file'}</small></span>
+            <span>
+              <button type="button" className="link-button" onClick={onOpen} aria-label={`Open ${client.company_name} details`}><b>{client.company_name}</b></button>
+              <small>{addressText(client) || 'No address on file'}</small>
+            </span>
           </span>
         </td>
         <td data-label="Industry">{client.industry ? <span className="industry-tag">{client.industry}</span> : <span className="muted-text">—</span>}</td>
         <td data-label="Primary contact">{primary?.name || '—'}{primary?.position && <small>{primary.position}</small>}</td>
-        <td data-label="Email / Phone">{primary?.email || '—'}<small>{primary?.phone || ''}</small></td>
+        <td data-label="Email / Phone">
+          {primary?.email ? <span className="copy-line"><a href={`mailto:${primary.email}`} title={`Email ${primary.email}`}>{primary.email}</a><CopyButton value={primary.email} label={`Copy ${primary.email}`} /></span> : '—'}
+          {primary?.phone && <span className="copy-line"><small>{primary.phone}</small><CopyButton value={primary.phone} label={`Copy ${primary.phone}`} /></span>}
+        </td>
         <td data-label="Contacts">
           {contacts.length ? (
             <button type="button" className="contacts-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
@@ -48,8 +55,8 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
                     <b>{contact.name || 'Unnamed contact'} {contact.is_primary && <span className="contact-badge"><Star size={11} aria-hidden="true" /> Primary</span>}</b>
                     {contact.position && <small>{contact.position}</small>}
                     <span className="contact-lines">
-                      {contact.email && <a href={`mailto:${contact.email}`}><Mail size={13} aria-hidden="true" />{contact.email}</a>}
-                      {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}><Phone size={13} aria-hidden="true" />{contact.phone}</a>}
+                      {contact.email && <span className="copy-line"><a href={`mailto:${contact.email}`}><Mail size={13} aria-hidden="true" />{contact.email}</a><CopyButton value={contact.email} label={`Copy ${contact.email}`} /></span>}
+                      {contact.phone && <span className="copy-line"><a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}><Phone size={13} aria-hidden="true" />{contact.phone}</a><CopyButton value={contact.phone} label={`Copy ${contact.phone}`} /></span>}
                     </span>
                   </span>
                 </li>
