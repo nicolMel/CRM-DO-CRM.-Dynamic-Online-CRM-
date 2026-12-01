@@ -1,13 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Search, Building2, BriefcaseBusiness, Receipt } from 'lucide-react'
 import { invoiceAmount } from '../lib/format.js'
+import { currencyOf, formatAmount } from '../lib/currency.js'
 import { contactsOf, contactSearchText, primaryContactOf } from '../lib/contacts.js'
 
 const PER_GROUP = 4
 const matches = (query, ...fields) => fields.some(field => String(field ?? '').toLowerCase().includes(query))
 
-/* Searches clients, deals and invoices already loaded in the workspace and jumps to the result. */
-export default function GlobalSearch({ clients, deals, invoices, formatMoney, onClient, onDeal, onInvoice }) {
+/* Searches clients, deals and billing statements already loaded in the workspace and jumps to the result. */
+export default function GlobalSearch({ clients, deals, invoices, onClient, onDeal, onInvoice }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -27,11 +28,11 @@ export default function GlobalSearch({ clients, deals, invoices, formatMoney, on
           return { key: 'c' + c.id, group: 'Clients', icon: Building2, title: c.company_name || 'Unnamed client', meta, pick: () => onClient(c) }
         }),
       ...deals.filter(d => matches(q, d.title, d.client_name, d.stage)).slice(0, PER_GROUP)
-        .map(d => ({ key: 'd' + d.id, group: 'Deals', icon: BriefcaseBusiness, title: d.title || 'Untitled deal', meta: `${d.client_name || 'No client'} · ${d.stage || 'Lead'} · ${formatMoney(d.value)}`, pick: () => onDeal(d) })),
+        .map(d => ({ key: 'd' + d.id, group: 'Deals', icon: BriefcaseBusiness, title: d.title || 'Untitled deal', meta: `${d.client_name || 'No client'} · ${d.stage || 'Lead'} · ${formatAmount(d.value, currencyOf(d))}`, pick: () => onDeal(d) })),
       ...invoices.filter(i => matches(q, i.invoice_number, i.client_name, i.deal_title, i.project)).slice(0, PER_GROUP)
-        .map(i => ({ key: 'i' + i.id, group: 'Invoices', icon: Receipt, title: i.invoice_number || 'Invoice', meta: `${i.client_name || ''} · ${formatMoney(invoiceAmount(i))}`, pick: () => onInvoice(i) })),
+        .map(i => ({ key: 'i' + i.id, group: 'Billing statements', icon: Receipt, title: i.invoice_number || 'Billing statement', meta: `${i.client_name || ''} · ${formatAmount(invoiceAmount(i), currencyOf(i))}`, pick: () => onInvoice(i) })),
     ]
-  }, [query, clients, deals, invoices, formatMoney, onClient, onDeal, onInvoice])
+  }, [query, clients, deals, invoices, onClient, onDeal, onInvoice])
 
   // Ctrl+K (or ⌘K) jumps to the search box from anywhere.
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function GlobalSearch({ clients, deals, invoices, formatMoney, on
   return (
     <div className="global-search" ref={boxRef}>
       <Search size={17} aria-hidden="true" />
-      <input ref={inputRef} type="search" value={query} placeholder="Search clients, deals, invoices…"
+      <input ref={inputRef} type="search" value={query} placeholder="Search clients, deals, billing…"
         role="combobox" aria-label="Search the workspace" aria-expanded={showPanel} aria-controls={listId} aria-autocomplete="list"
         aria-activedescendant={showPanel && results.length ? `${listId}-${activeIndex}` : undefined}
         onChange={event => { setQuery(event.target.value); setActive(0); setOpen(true) }}
@@ -80,7 +81,7 @@ export default function GlobalSearch({ clients, deals, invoices, formatMoney, on
       <kbd aria-hidden="true">Ctrl K</kbd>
       {showPanel && (
         <div className="search-panel" id={listId} role="listbox" aria-label="Search results">
-          {results.length === 0 ? <p className="search-empty">No clients, deals or invoices match “{query.trim()}”.</p> : results.map((result, index) => {
+          {results.length === 0 ? <p className="search-empty">No clients, deals or billing statements match “{query.trim()}”.</p> : results.map((result, index) => {
             const Icon = result.icon
             return (
               <div key={result.key}>

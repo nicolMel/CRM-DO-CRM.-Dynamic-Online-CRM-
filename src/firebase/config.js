@@ -14,7 +14,8 @@ const firebaseConfig = {
 
 // `npm run dev:local` starts Vite in "emulator" mode: the app then talks to the local
 // Firebase emulators under the demo-crm project, so nothing touches the live database.
-const useEmulators = import.meta.env.MODE === 'emulator'
+// Node test runs set CRM_EMULATOR=1 to use the same emulators (see tests/lifecycle.test.mjs).
+const useEmulators = import.meta.env?.MODE === 'emulator' || globalThis.process?.env?.CRM_EMULATOR === '1'
 
 const app = initializeApp(useEmulators ? { ...firebaseConfig, projectId: 'demo-crm' } : firebaseConfig)
 

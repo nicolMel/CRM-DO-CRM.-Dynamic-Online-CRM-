@@ -10,42 +10,87 @@ service cloud.firestore {
     function sales() { return active() && me().role == 'sales_rep'; }
     function validStage(s) { return s in ['Lead', 'Qualified', 'Proposal Sent', 'Closed Won', 'Closed Lost']; }
     function dealOf(id) { return get(/databases/$(database)/documents/deals/$(id)).data; }
-    function milestoneOf(id) { return get(/databases/$(database)/documents/milestones/$(id)).data; }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
-    function invoiceMatchesMilestone(invoiceId) {
-      let invoice = request.resource.data;
-      let milestone = milestoneOf(invoice.milestone_id);
-      let linkedMilestone = getAfter(/databases/$(database)/documents/milestones/$(invoice.milestone_id)).data;
-      let assignee = milestone.get('assigned_to', null);
-      return milestone.status == 'Ready to Invoice'
-        && milestone.get('invoice_id', null) in [null, '']
-        && invoice.deal_id == milestone.deal_id
-        && invoice.assigned_to is string
-        && invoice.assigned_to != ''
-        && (assignee == invoice.assigned_to
-          || (assignee == null && admin() && dealOf(milestone.deal_id).assigned_to == invoice.assigned_to))
-        && milestone.amount == invoice.amount
-        && linkedMilestone.status == 'Invoiced'
-        && linkedMilestone.invoice_id == invoiceId
-        && linkedMilestone.invoice_number == invoice.invoice_number;
+    function myEmail() { return request.auth.token.email.lower(); }
+    function verifiedEmail() { return signedIn() && request.auth.token.get('email_verified', false) == true; }
+    function validCurrency(data) { return data.get('currency', 'PHP') in ['PHP', 'USD']; }
+    // Billing statements still waiting for payment (Draft/Sent are older names for Issued).
+    function openStatement(status) { return status in ['Issued', 'Draft', 'Sent']; }
+
+    // A new billing statement: issued by the signer, for a closed-won deal they own (or any, for
+    // admins), billing 1–10 milestones, the first of which is linked to it in the same write.
+    function statementIsValid(id) {
+      let s = request.resource.data;
+      let deal = dealOf(s.deal_id);
+      let first = getAfter(/databases/$(database)/documents/milestones/$(s.milestone_ids[0])).data;
+      return s.status == 'Issued'
+        && s.issued_by_uid == request.auth.uid
+        && s.assigned_to is string && s.assigned_to != ''
+        && deal.stage == 'Closed Won'
+        && deal.assigned_to == s.assigned_to
+        && s.milestone_ids is list && s.milestone_ids.size() >= 1 && s.milestone_ids.size() <= 10
+        && s.amount is number && s.amount >= 0
+        && validCurrency(s)
+        && first.invoice_id == id
+        && first.status == 'Invoiced'
+        && first.deal_id == s.deal_id;
     }
 
-    function draftMatchesMilestone(milestoneId, invoiceId, invoiceNumber) {
-      let invoice = getAfter(/databases/$(database)/documents/invoices/$(invoiceId)).data;
-      return invoice.status == 'Draft'
-        && invoice.milestone_id == milestoneId
-        && invoice.deal_id == resource.data.deal_id
-        && invoice.assigned_to == resource.data.assigned_to
-        && invoice.invoice_number == invoiceNumber;
+    // A milestone joining a statement: the statement exists after this write, is Issued, is for
+    // the same deal and owner, and lists this milestone.
+    function joinsStatement(milestoneId, statementId, number) {
+      let s = getAfter(/databases/$(database)/documents/invoices/$(statementId)).data;
+      return s.status == 'Issued'
+        && milestoneId in s.milestone_ids
+        && s.deal_id == resource.data.deal_id
+        && s.assigned_to == resource.data.assigned_to
+        && s.invoice_number == number;
+    }
+
+    // A milestone leaving a statement because the statement is being cancelled.
+    function leavesCancelledStatement(statementId) {
+      return getAfter(/databases/$(database)/documents/invoices/$(statementId)).data.status == 'Cancelled';
     }
 
     // ---------- users ----------
+    // Created by an administrator, or by the person themself on their first Google sign-in,
+    // from the invite an administrator left for their verified email address.
+    function fromInvite(uid) {
+      let data = request.resource.data;
+      let invitePath = /databases/$(database)/documents/invites/$(myEmail());
+      return request.auth.uid == uid
+        && verifiedEmail()
+        && exists(invitePath)
+        && data.email == myEmail()
+        && data.role == get(invitePath).data.role
+        && data.full_name == get(invitePath).data.full_name
+        && data.is_active == true
+        && data.keys().hasOnly(['full_name', 'email', 'role', 'is_active', 'invited_by', 'created_at']);
+    }
     match /users/{uid} {
-      allow read: if active() && (request.auth.uid == uid || admin());
-      allow create, delete: if admin();
+      // Anyone signed in may read their own profile (even a missing or inactive one), so the app
+      // can tell them why they cannot get in, or set them up from an invite.
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow create: if admin() || fromInvite(uid);
+      allow delete: if admin();
       allow update: if admin()
         || (active() && request.auth.uid == uid && changed().hasOnly(['last_login_at']));
+    }
+
+    // ---------- invites ----------
+    // invites/{email}: someone an administrator added, who has not signed in yet.
+    match /invites/{email} {
+      allow read: if admin() || (verifiedEmail() && myEmail() == email);
+      allow create, update: if admin()
+        && email == email.lower()
+        && request.resource.data.email == email
+        && request.resource.data.role in ['admin', 'sales_rep']
+        && request.resource.data.full_name is string && request.resource.data.full_name.size() > 0;
+      // Used up by its owner in the same write that creates their profile.
+      allow delete: if admin()
+        || (verifiedEmail() && myEmail() == email
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.email == email);
     }
 
     // ---------- clients ----------
@@ -74,24 +119,42 @@ service cloud.firestore {
       allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
       allow create: if (admin() || (sales() && request.resource.data.assigned_to == request.auth.uid))
         && validStage(request.resource.data.stage)
-        && request.resource.data.value >= 0;
+        && request.resource.data.value >= 0
+        && validCurrency(request.resource.data);
       allow update: if validStage(request.resource.data.stage)
         && request.resource.data.value >= 0
+        && validCurrency(request.resource.data)
         && (admin() || (sales()
               && resource.data.assigned_to == request.auth.uid
               && request.resource.data.assigned_to == resource.data.assigned_to));
       allow delete: if admin();
+
+      // Activity log: notes and stage changes. Anyone who can see the deal can read and add
+      // entries in their own name; entries are never edited or deleted.
+      match /activity/{entryId} {
+        allow read: if admin() || (sales() && dealOf(id).assigned_to == request.auth.uid);
+        allow create: if (admin() || (sales() && dealOf(id).assigned_to == request.auth.uid))
+          && request.resource.data.author_uid == request.auth.uid
+          && request.resource.data.type in ['note', 'stage']
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000;
+        allow update, delete: if false;
+      }
     }
 
     // ---------- milestones ----------
     // Reps can create/edit Pending <-> Ready to Invoice on their own deals.
-    // Invoiced/Paid are set only by the billing flow (Paid is admin only).
+    // Invoiced ("billed") is set when a billing statement is issued and undone when it is
+    // cancelled; Paid is set only by an administrator.
     match /milestones/{id} {
       allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
       allow create: if active()
         && request.resource.data.status in ['Pending', 'Ready to Invoice']
         && request.resource.data.percentage > 0
         && request.resource.data.percentage <= 100
+        && validCurrency(request.resource.data)
+        && request.resource.data.get('description', '').size() <= 300
         && dealOf(request.resource.data.deal_id).stage == 'Closed Won'
         && request.resource.data.assigned_to == dealOf(request.resource.data.deal_id).assigned_to
         && (admin() || request.resource.data.assigned_to == request.auth.uid);
@@ -103,31 +166,31 @@ service cloud.firestore {
            || (resource.data.status == 'Ready to Invoice'
                 && request.resource.data.status == 'Invoiced'
                 && changed().hasOnly(['status', 'invoice_id', 'invoice_number', 'updated_at'])
-                && draftMatchesMilestone(id, request.resource.data.invoice_id, request.resource.data.invoice_number))
+                && joinsStatement(id, request.resource.data.invoice_id, request.resource.data.invoice_number))
+           || (resource.data.status == 'Invoiced'
+                && request.resource.data.status == 'Ready to Invoice'
+                && request.resource.data.invoice_id == null
+                && changed().hasOnly(['status', 'invoice_id', 'invoice_number', 'updated_at'])
+                && leavesCancelledStatement(resource.data.invoice_id))
         ));
       allow delete: if admin();
     }
 
-    // ---------- invoices ----------
-    // Created as Draft from a Ready milestone. Reps can mark their own Draft as Sent.
-    // Only admins can mark Paid or Void. Paid/Void invoices are locked.
+    // ---------- billing statements (the invoices collection) ----------
+    // Issued for one or more Ready milestones, then never edited: an administrator marks it
+    // Paid, or the owner (or an administrator) cancels it. Paid and Cancelled are final.
     match /invoices/{id} {
       allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
       allow create: if active()
-        && request.resource.data.status == 'Draft'
-        && request.resource.data.issued_by_uid == request.auth.uid
         && (admin() || request.resource.data.assigned_to == request.auth.uid)
-        && invoiceMatchesMilestone(id);
-      allow update: if
+        && statementIsValid(id);
+      allow update: if openStatement(resource.data.status) && (
         (admin()
-          && resource.data.status in ['Draft', 'Sent']
-          && request.resource.data.status in ['Draft', 'Sent', 'Paid', 'Void']
-          && (request.resource.data.status != 'Paid' || resource.data.status == 'Sent'))
-        || (sales()
-          && resource.data.assigned_to == request.auth.uid
-          && resource.data.status == 'Draft'
-          && request.resource.data.status == 'Sent'
-          && changed().hasOnly(['status', 'updated_at']));
+          && request.resource.data.status == 'Paid'
+          && changed().hasOnly(['status', 'paid_at', 'paid_marked_by_uid', 'payment_reference', 'amount_php', 'php_rate', 'updated_at']))
+        || ((admin() || (sales() && resource.data.assigned_to == request.auth.uid))
+          && request.resource.data.status == 'Cancelled'
+          && changed().hasOnly(['status', 'cancelled_at', 'cancelled_by_uid', 'updated_at'])));
       allow delete: if false;
     }
 

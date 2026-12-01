@@ -1,18 +1,21 @@
 import { useId, useState } from 'react'
 import { Plus, Trash2, Lock } from 'lucide-react'
 import { PRESETS, newRow, presetRows, rowAmounts, scheduleProblems, scheduledPercent } from '../lib/milestoneSchedule.js'
+import { currencyOf, formatAmount } from '../lib/currency.js'
+import { milestoneLabel } from '../lib/statements.js'
 
 /*
  * Builds a deal's whole payment schedule at once. Saved milestones stay locked and count
  * toward the total; Save only unlocks when everything adds up to exactly 100%.
  */
-export default function MilestoneScheduleForm({ deals, milestonesFor, formatMoney, formatDate, busy, error, onSave, onCancel, initialDealId = '' }) {
+export default function MilestoneScheduleForm({ deals, milestonesFor, formatDate, busy, error, onSave, onCancel, initialDealId = '' }) {
   const [dealId, setDealId] = useState(initialDealId)
   const [rows, setRows] = useState(() => (initialDealId ? presetRows(PRESETS[0], milestonesFor(initialDealId)) : []))
   const [showProblems, setShowProblems] = useState(false)
   const totalId = useId()
 
   const deal = deals.find(d => d.id === dealId)
+  const formatMoney = value => formatAmount(value, currencyOf(deal))
   const existing = deal ? milestonesFor(deal.id) : []
   const used = scheduledPercent(existing)
   const amounts = deal ? rowAmounts(deal.value, existing, rows) : []
@@ -34,6 +37,7 @@ export default function MilestoneScheduleForm({ deals, milestonesFor, formatMone
     if (!ready) { setShowProblems(true); return }
     onSave(deal, rows.map((row, i) => ({
       name: row.name.trim(),
+      description: (row.description ?? '').trim(),
       percentage: Number(row.percentage),
       amount: amounts[i],
       due_date: row.due_date,
@@ -57,7 +61,7 @@ export default function MilestoneScheduleForm({ deals, milestonesFor, formatMone
       {deal && (
         <>
           <div className="schedule-summary">
-            <span>Contract value <b>{formatMoney(deal.value)}</b></span>
+            <span>Contract value <b>{formatMoney(deal.value)}</b>{currencyOf(deal) === 'USD' && <small> (USD deal: milestones are billed in USD)</small>}</span>
             <div className="schedule-presets" role="group" aria-label="Quick splits">
               {PRESETS.map(p => <button key={p.label} type="button" className="small-action" onClick={() => setRows(presetRows(p, existing))}>{p.label}</button>)}
             </div>
@@ -71,24 +75,27 @@ export default function MilestoneScheduleForm({ deals, milestonesFor, formatMone
 
             {existing.map(m => (
               <div key={m.id} className="schedule-row is-locked" role="row" title="Already saved. Change it from the Milestones table.">
-                <span role="cell"><Lock size={13} aria-hidden="true" /> {m.name}</span>
+                <span role="cell"><Lock size={13} aria-hidden="true" /> {m.name}{m.description && <small className="schedule-desc">{m.description}</small>}</span>
                 <span role="cell">{Number(m.percentage)}%</span>
                 <span role="cell" className="num">{formatMoney(m.amount)}</span>
                 <span role="cell">{formatDate(m.due_date)}</span>
-                <span role="cell">{m.status}</span>
+                <span role="cell">{milestoneLabel(m.status)}</span>
                 <span role="cell" />
               </div>
             ))}
 
             {rows.map((row, i) => (
               <div key={row.key} className="schedule-row" role="row">
-                <span role="cell"><input aria-label={`Milestone ${i + 1} name`} value={row.name} onChange={e => update(row.key, 'name', e.target.value)} placeholder="e.g. Downpayment" aria-invalid={showProblems && !row.name.trim()} /></span>
+                <span role="cell" className="schedule-name">
+                  <input aria-label={`Milestone ${i + 1} name`} value={row.name} onChange={e => update(row.key, 'name', e.target.value)} placeholder="e.g. Downpayment" aria-invalid={showProblems && !row.name.trim()} />
+                  <input aria-label={`Milestone ${i + 1} description`} value={row.description ?? ''} maxLength={300} onChange={e => update(row.key, 'description', e.target.value)} placeholder="Description (optional)" title="Shown under the milestone name on the billing statement" className="schedule-desc-input" />
+                </span>
                 <span role="cell" className="pct-input"><input aria-label={`Milestone ${i + 1} percentage`} type="number" min="0.01" max="100" step="0.01" inputMode="decimal" value={row.percentage} onChange={e => update(row.key, 'percentage', e.target.value)} aria-invalid={showProblems && !(Number(row.percentage) > 0)} /><i aria-hidden="true">%</i></span>
                 <span role="cell" className="num">{formatMoney(amounts[i] ?? 0)}</span>
                 <span role="cell"><input aria-label={`Milestone ${i + 1} due date`} type="date" value={row.due_date} onChange={e => update(row.key, 'due_date', e.target.value)} aria-invalid={showProblems && !row.due_date} /></span>
                 <span role="cell">
                   <select aria-label={`Milestone ${i + 1} status`} value={row.status} onChange={e => update(row.key, 'status', e.target.value)}>
-                    <option>Pending</option><option>Ready to Invoice</option>
+                    <option value="Pending">Pending</option><option value="Ready to Invoice">Ready to bill</option>
                   </select>
                 </span>
                 <span role="cell"><button type="button" className="icon-btn" onClick={() => setRows(list => list.filter(r => r.key !== row.key))} aria-label={`Remove milestone ${i + 1}`} title="Remove"><Trash2 size={15} /></button></span>

@@ -1,5 +1,16 @@
 # Audit changes
 
+Week 2 (billing statements, accounts, currencies)
+- Sign in with Google, plus a second step: a one-time sign-in link emailed to the account.
+- Team page: administrators add users by Gmail address and role; first Google sign-in creates the profile.
+- Billing statements replace invoices everywhere in the app: one statement can bill several milestones; due date defaults to 15 days and can be changed; statuses Issued / Delayed (over 30 days) / Paid / Cancelled; actions Download billing, Mark as Paid, Cancel; statements cannot be edited.
+- PDF follows the company billing statement template.
+- Deals in PHP or USD; USD shows its PHP equivalent; all totals, charts, reports and exports convert to PHP at the current rate.
+- Milestones: description field; "Create milestone payments".
+- Client addresses in four lines (Street, Town/Barangay, City/State, Country); copy buttons and mailto links for contacts.
+- Client 360° panel; deal notes and activity log; stage rules (won deals with milestones stay won; Closed Won needs a value).
+- Tests: rules tests for statements, invites and notes; end-to-end billing lifecycle test using the app's service code.
+
 Fixed
 - Login: profile/inactive-account errors were erased by the automatic sign-out; now shown. Firebase errors are friendly.
 - Added "Forgot password?" (Firebase password reset) and last_login_at update.
@@ -13,6 +24,5 @@ Fixed
 - Notice timer cleanup.
 
 Still missing vs. the spec (not built)
-- Client 360 view; industry filter; pagination; restore archived.
-- Deal activity notes log; 60-day Kanban cap; user-management UI.
-- Playwright end-to-end tests. (Security rules tests are in tests/ and run in GitHub Actions on every pull request.)
+- Industry filter dropdown (search covers industry); restore archived clients.
+- Browser-driven end-to-end tests (Playwright); the lifecycle test covers the same flow at the data level.

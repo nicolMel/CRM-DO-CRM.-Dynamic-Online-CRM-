@@ -5,6 +5,6 @@ export const crmNavigation = [
   ['Clients & Contacts', Users, 'Find companies and their primary contacts.'],
   ['Sales Pipeline', Kanban, 'Move deals through each sales stage.'],
   ['Milestones', Clock3],
-  ['Billing & Invoices', Receipt, 'Review invoices and track payments.'],
+  ['Billing Statements', Receipt, 'Issue billing statements and track payments.'],
   ['Reports', ChartNoAxesCombined],
 ]

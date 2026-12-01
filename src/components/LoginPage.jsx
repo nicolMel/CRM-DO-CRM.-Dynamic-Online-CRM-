@@ -4,7 +4,7 @@ import '../login.css'
 const MODULES = [
   { name: 'Clients & Contacts', line: 'Find companies and their primary contacts.', icon: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></> },
   { name: 'Sales Pipeline', line: 'Move deals through each sales stage.', icon: <><path d="M6 5v11" /><path d="M12 5v6" /><path d="M18 5v14" /></> },
-  { name: 'Billing & Invoices', line: 'Review invoices and track payments.', icon: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 17.5v-11" /></> },
+  { name: 'Billing Statements', line: 'Issue billing statements and track payments.', icon: <><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /><path d="M12 17.5v-11" /></> },
 ]
 
 const Svg = ({ children, size = 18 }) => (
@@ -34,7 +34,46 @@ function Emblem({ index }) {
   )
 }
 
-export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot }) {
+const GoogleMark = () => (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+)
+
+/* Second sign-in step: the person opens a one-time link sent to their email. */
+function VerifyCard({ step, error, info, busy }) {
+  const [wait, setWait] = useState(30)
+  useEffect(() => {
+    if (wait <= 0) return
+    const timer = setTimeout(() => setWait(seconds => seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [wait])
+  return (
+    <div className="lp-card" role="region" aria-labelledby="verify-title">
+      <p className="lp-eyebrow">Step 2 of 2</p>
+      <h2 id="verify-title">Check your email</h2>
+      <p className="lp-sub">
+        {step.sent ? 'We sent a one-time sign-in link to ' : 'Send a one-time sign-in link to '}<b>{step.email}</b>.
+        {' '}Open it in this browser to finish signing in.
+      </p>
+      <div className="lp-verify-icon" aria-hidden="true">
+        <Svg size={28}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></Svg>
+      </div>
+      {error && <p className="lp-error" role="alert">{error}</p>}
+      {info && <p className="lp-hint" role="status">{info}</p>}
+      <button type="button" className="lp-submit" disabled={busy || (step.sent && wait > 0)} onClick={() => { setWait(30); step.onResend() }}>
+        {busy ? 'Sending…' : step.sent ? (wait > 0 ? `Resend link in ${wait}s` : 'Resend link') : 'Send sign-in link'}
+      </button>
+      <p className="lp-help"><button type="button" className="lp-link" onClick={step.onCancel} disabled={busy}>Use a different account</button></p>
+      <p className="lp-help">The link works once. Check your spam folder if it does not arrive within a minute.</p>
+    </div>
+  )
+}
+
+export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot, onGoogle, verifyStep }) {
   const root = useRef(null)
   const [mod, setMod] = useState(0)
   const [show, setShow] = useState(false)
@@ -68,7 +107,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
       <main className="lp-main">
         <section className="lp-left">
           <div className="lp-emblem"><Emblem index={mod} /></div>
-          <h1>From first contact to final invoice.</h1>
+          <h1>From first contact to final payment.</h1>
           <p className="lp-lede">Manage client relationships, sales deals, and project billing in one workspace.</p>
           <div className="lp-mods" role="tablist" aria-label="Open after sign-in">
             <small>Open after sign-in</small>
@@ -81,7 +120,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
           </div>
         </section>
 
-        <form className="lp-card" onSubmit={onSubmit}>
+        {verifyStep ? <VerifyCard step={verifyStep} error={error} info={info} busy={busy} /> : <form className="lp-card" onSubmit={onSubmit}>
           <p className="lp-eyebrow">Team workspace</p>
           <h2>Welcome back</h2>
           <p className="lp-sub">Sign in with your EACOMM team account.</p>
@@ -104,8 +143,14 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
           {info && <p className="lp-hint" role="status">{info}</p>}
           <button className="lp-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           {onForgot && <p className="lp-help"><button type="button" className="lp-link" onClick={onForgot} disabled={busy}>Forgot password?</button></p>}
+          {onGoogle && (
+            <>
+              <div className="lp-or" role="separator"><span>or</span></div>
+              <button type="button" className="lp-google" onClick={onGoogle} disabled={busy}><GoogleMark /> Sign in with Google</button>
+            </>
+          )}
           <p className="lp-help">Need access? Contact your CRM administrator.</p>
-        </form>
+        </form>}
       </main>
 
       <footer className="lp-foot">

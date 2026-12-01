@@ -1,6 +1,7 @@
 // Client directory writes.
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase/config.js'
+import { addressText } from '../lib/address.js'
 
 /** @typedef {import('../types.js').Client} Client */
 /** @typedef {import('../types.js').Contact} Contact */
@@ -9,14 +10,16 @@ const trimmed = object => Object.fromEntries(Object.entries(object).map(([key, v
 
 /**
  * Creates or updates a client. The primary contact is also copied into the older
- * primary_contact / email / phone fields so existing screens and records keep working.
- * @param {{ id?: string, fields: Pick<Client, 'company_name' | 'industry' | 'tin' | 'address'>,
+ * primary_contact / email / phone fields so existing screens and records keep working, and the
+ * four address lines are joined into `address` for search and older screens.
+ * @param {{ id?: string, fields: Pick<Client, 'company_name' | 'industry' | 'tin' | 'address_street' | 'address_barangay' | 'address_city' | 'address_country'>,
  *           contacts: Contact[], ownerUid: string }} input
  */
 export async function saveClient({ id, fields, contacts, ownerUid }) {
   const primary = contacts.find(contact => contact.is_primary)
   const data = trimmed({
     ...fields,
+    address: addressText(fields),
     contacts,
     primary_contact: primary?.name || '',
     email: primary?.email || '',
