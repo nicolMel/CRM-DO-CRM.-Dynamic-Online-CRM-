@@ -1140,7 +1140,8 @@ body { margin: 0; min-width: 320px; }
 .app-shell .value-currency { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px; }
 
 .app-shell .team-add { margin-bottom: 16px; }
-.app-shell .team-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; padding: 4px 0 0; }
+.app-shell .team-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; padding: 16px 18px 18px; }
+.app-shell .team-form .form-actions { margin-top: 2px; }
 .app-shell .team-form .form-actions, .app-shell .team-form .form-note { grid-column: 1 / -1; }
 .app-shell tr[data-inactive] td { color: var(--muted); }
 
