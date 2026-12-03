@@ -16,10 +16,15 @@ const milestones = await import('../src/services/milestones.js')
 const billing = await import('../src/services/billing.js')
 const { manilaToday } = await import('../src/lib/format.js')
 const { addDays } = await import('../src/lib/statements.js')
-const { PASSWORD } = await import('./emulator.mjs')
+const { PASSWORD, passCodeStep } = await import('./emulator.mjs')
 
 setLogLevel('silent')
-const signInAs = async email => { await signOut(auth); return (await signInWithEmailAndPassword(auth, email, PASSWORD)).user }
+const signInAs = async email => {
+  await signOut(auth)
+  const { user } = await signInWithEmailAndPassword(auth, email, PASSWORD)
+  await passCodeStep(auth)
+  return user
+}
 const read = async path => (await getDoc(doc(db, path))).data()
 
 let ids

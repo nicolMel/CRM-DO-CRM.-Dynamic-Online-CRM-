@@ -43,6 +43,19 @@ test('signed-out visitors cannot read anything', async () => {
   await denied(getDoc(doc(anonymous, 'deals/rep-deal')))
 })
 
+test('a sign-in that has not passed the emailed-code step cannot read or write CRM data', async () => {
+  // A fresh account: the code claim is per sign-in time, counted in whole seconds.
+  const uid = await createUser('fresh@eacomm.test', { name: 'Fresh Rep' })
+  await seed('deals/fresh-deal', { title: 'Fresh', client_id: 'acme', stage: 'Lead', value: 1, assigned_to: uid })
+  const unverified = await clientFor('fresh@eacomm.test', { codeVerified: false })
+  await denied(getDoc(doc(unverified, 'clients/acme')))
+  await denied(getDoc(doc(unverified, 'deals/fresh-deal')))
+  await denied(addDoc(collection(unverified, 'clients'), { company_name: 'Sneaky', owner_uid: uid, archived: false, total_billed_php: 0 }))
+  // Their own profile stays readable, so the app can show the code screen.
+  await allowed(getDoc(doc(unverified, `users/${uid}`)))
+  await denied(getDocs(collection(unverified, 'email_codes')))
+})
+
 test('inactive accounts are locked out', async () => {
   const former = await clientFor('former@eacomm.test')
   await denied(getDoc(doc(former, 'clients/acme')))

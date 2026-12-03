@@ -2,9 +2,6 @@ import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   GoogleAuthProvider,
-  isSignInWithEmailLink,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
   signInWithPopup,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
@@ -32,46 +29,51 @@ export const loginWithGoogle = () => {
   return signInWithPopup(auth, provider)
 }
 
-/* ---------- Second step: a one-time sign-in link sent to the person's email ---------- */
+/* ---------- Second step: a 6-digit code emailed by the sign-in code server ---------- */
+// The server (server/ in this repository, hosted on Render) creates, emails, and checks the
+// code. A correct code adds a claim to this sign-in session that the Firestore rules require.
 
-const VERIFIED_KEY = 'eacomm-crm:verified-uid'
-const PENDING_EMAIL_KEY = 'eacomm-crm:verify-email'
-const storage = () => { try { return window.localStorage } catch { return null } }
+const CODE_SERVER = String(import.meta.env?.VITE_CODE_SERVER_URL ?? '').replace(/\/$/, '')
 
-/** True when this browser finished the email step for this account since it last signed out. */
-export const isVerified = uid => !!uid && storage()?.getItem(VERIFIED_KEY) === uid
-export const VERIFIED_STORAGE_KEY = VERIFIED_KEY
-
-/** Emails a one-time link that completes sign-in. */
-export async function sendVerificationLink(email) {
-  const url = new URL(window.location.href)
-  url.search = '?verify=1'
-  url.hash = ''
-  await sendSignInLinkToEmail(auth, email, { url: url.toString(), handleCodeInApp: true })
-  storage()?.setItem(PENDING_EMAIL_KEY, email)
+async function callCodeServer(path, body) {
+  if (!CODE_SERVER) throw new Error('The sign-in code service is not set up yet. Ask an administrator.')
+  const user = auth.currentUser
+  if (!user) throw new Error('Sign in first.')
+  let response
+  try {
+    response = await fetch(`${CODE_SERVER}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    })
+  } catch {
+    throw new Error('Could not reach the sign-in code service. Check your connection and try again.')
+  }
+  const result = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(result.error || 'The sign-in code service had a problem. Try again.')
+  return result
 }
 
-/** True when this page was opened from the emailed link. */
-export const openedFromVerificationLink = () => isSignInWithEmailLink(auth, window.location.href)
+/** Wakes the code server early: Render's free plan sleeps when idle and takes a while to start. */
+export const wakeCodeServer = () => { if (CODE_SERVER) fetch(`${CODE_SERVER}/health`).catch(() => {}) }
 
-/** The address the link was sent to from this browser, if known. */
-export const pendingVerificationEmail = () => storage()?.getItem(PENDING_EMAIL_KEY) || ''
+/** Emails a new code to the signed-in account. */
+export const requestSignInCode = () => callCodeServer('/code/send')
 
-/** Completes the email step from the link on this page, and marks this browser verified. */
-export async function completeVerification(email) {
-  const result = await signInWithEmailLink(auth, email, window.location.href)
-  storage()?.setItem(VERIFIED_KEY, result.user.uid)
-  storage()?.removeItem(PENDING_EMAIL_KEY)
-  // Drop the one-time code from the address bar.
-  window.history.replaceState(null, '', window.location.pathname)
-  return result.user
+/** Checks the code; when right, refreshes the sign-in so it carries the verified claim. */
+export async function confirmSignInCode(code) {
+  await callCodeServer('/code/verify', { code })
+  await auth.currentUser.getIdToken(true)
 }
 
-// Log out the current user (the next sign-in needs the email step again)
-export const logoutUser = () => {
-  storage()?.removeItem(VERIFIED_KEY)
-  return signOut(auth)
+/** True when this sign-in session has already passed the code step. */
+export async function hasVerifiedCode(user) {
+  const { claims } = await user.getIdTokenResult()
+  return claims.code_auth_time != null && Number(claims.code_auth_time) === Number(claims.auth_time)
 }
+
+// Log out the current user (the next sign-in needs a new code)
+export const logoutUser = () => signOut(auth)
 
 // Send a password reset email
 export const resetPassword = email => sendPasswordResetEmail(auth, email)

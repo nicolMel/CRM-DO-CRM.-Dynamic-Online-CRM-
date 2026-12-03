@@ -68,15 +68,37 @@ export async function createAccount(email, { verified = false } = {}) {
 const apps = []
 let count = 0
 
-/** A Firestore client signed in as `email` (or signed out when email is null). */
-export async function clientFor(email) {
+/**
+ * Marks the current sign-in session as having passed the emailed-code step, the way the code
+ * server does (custom claim code_auth_time = the session's auth_time), then refreshes the token.
+ */
+export async function passCodeStep(auth) {
+  const user = auth.currentUser
+  const { claims } = await user.getIdTokenResult()
+  const response = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localId: user.uid, customAttributes: JSON.stringify({ code_auth_time: Number(claims.auth_time) }) }),
+  })
+  if (!response.ok) throw new Error(`Marking the code step failed: ${await response.text()}`)
+  await user.getIdToken(true)
+}
+
+/**
+ * A Firestore client signed in as `email` (or signed out when email is null). By default the
+ * session has passed the code step; pass { codeVerified: false } for one that has not.
+ */
+export async function clientFor(email, { codeVerified = true } = {}) {
   const app = initializeApp({ projectId: PROJECT, apiKey: 'demo-key', authDomain: `${PROJECT}.firebaseapp.com` }, `test-${++count}`)
   apps.push(app)
   const auth = getAuth(app)
   connectAuthEmulator(auth, AUTH, { disableWarnings: true })
   const db = getFirestore(app)
   connectFirestoreEmulator(db, '127.0.0.1', 8085)
-  if (email) await signInWithEmailAndPassword(auth, email, PASSWORD)
+  if (email) {
+    await signInWithEmailAndPassword(auth, email, PASSWORD)
+    if (codeVerified) await passCodeStep(auth)
+  }
   return db
 }
 

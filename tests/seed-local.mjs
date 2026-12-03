@@ -30,5 +30,4 @@ console.log(`Seeded the local emulators. Sign in at the dev:local URL with:
   admin@eacomm.test  (administrator)
   rep@eacomm.test    (sales representative)
   password for both: ${PASSWORD}
-After the password, open the sign-in link: the Auth emulator prints it in the emulator log
-(or see http://127.0.0.1:4000/auth), since local mode sends no real email.`)
+After the password, type the 6-digit code printed by `npm run code-server:local`.`)

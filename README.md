@@ -21,9 +21,10 @@ To work without touching live data, run the app against the Firebase Local Emula
 
 1. `npm.cmd run emulators` starts the Auth and Firestore emulators. Leave it running; the Emulator UI link it prints shows the data.
 2. In a second terminal, `npm.cmd run seed:local` adds sample clients and deals plus two test accounts: `admin@eacomm.test` (administrator) and `rep@eacomm.test` (sales representative), both with the password `test-password-123`. Emulator data is cleared when the emulators stop, so seed again after each start.
-3. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts.
+3. `npm.cmd run code-server:local` (third terminal) runs the sign-in code server against the emulators and prints each code. Install its packages once with `npm.cmd install --prefix server`.
+4. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts, then type the code printed by the code server.
 
-`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs` and then the end-to-end billing test in `tests/lifecycle.test.mjs`, and shuts them down. The rules tests sign in as an administrator, two sales representatives, an inactive account, an invited person, and a signed-out visitor, and check who can read and change clients, contacts, deals and their notes, milestones, billing statements, invites, and the statement counter. The lifecycle test runs the app's own service code through client → USD deal → milestone payments → billing statement → cancel → reissue → paid. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
+`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, the end-to-end billing test in `tests/lifecycle.test.mjs`, and the sign-in code tests in `tests/code-server.test.mjs`, and shuts them down. The rules tests sign in as an administrator, two sales representatives, an inactive account, an invited person, and a signed-out visitor, and check who can read and change clients, contacts, deals and their notes, milestones, billing statements, invites, and the statement counter. The lifecycle test runs the app's own service code through client → USD deal → milestone payments → billing statement → cancel → reissue → paid. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
 
 ## Automatic checks and deploys
 
@@ -44,9 +45,10 @@ Without the secret, pull request checks still run; only the deploy fails, with a
 
 1. Configure the Firebase web app in `src/firebase/config.js` and create a Cloud Firestore database.
 2. In **Firebase console → Authentication → Sign-in method**, turn on:
-   - **Email/Password**, and inside it **Email link (passwordless sign-in)**. The email link is the second sign-in step.
+   - **Email/Password**.
    - **Google**, choosing a support email.
-3. In **Authentication → Settings → Authorized domains**, make sure every address the app is opened from is listed (`crm-eacomm.web.app` and `crm-eacomm.firebaseapp.com` are there by default; add preview-channel or custom domains). Google sign-in and the emailed link only work on listed domains.
+   The second sign-in step (the emailed code) needs the sign-in code server; see below.
+3. In **Authentication → Settings → Authorized domains**, make sure every address the app is opened from is listed (`crm-eacomm.web.app` and `crm-eacomm.firebaseapp.com` are there by default; add preview-channel or custom domains). Google sign-in only works on listed domains.
 4. The first administrator is created by hand: an account in Firebase Authentication plus a Firestore `users/{AUTH_UID}` document with `full_name`, `email`, `role: "admin"`, and `is_active: true`. After that, administrators add everyone else on the **Team** page.
 5. Apply `firestore.rules` and `firestore.indexes.json` before working with real data (`firebase deploy --only firestore`, or merge to `main` and let CI deploy them).
 6. To host the app, run `npm.cmd run build` and deploy `dist/` with Firebase Hosting. `firebase.json` already rewrites every path to `index.html`.
@@ -56,9 +58,27 @@ The Firestore collections are `users`, `invites`, `clients`, `deals` (with an `a
 ## Signing in
 
 - **Step 1:** email and password, or **Sign in with Google**.
-- **Step 2:** the app emails a one-time sign-in link to the account's address. Opening it in the same browser finishes signing in; a tab left on the "Check your email" screen continues by itself. The link only completes a sign-in already started in that browser, so the link on its own is not enough. Each browser asks again after signing out.
-- This second step is enforced by the app, not by the database rules. Real enforced two-factor sign-in needs Firebase's Identity Platform upgrade (a billing account).
-- **Local mode:** the Auth emulator sends no email. The link appears in the emulator's log and at `http://127.0.0.1:4000/auth`.
+- **Step 2:** a 6-digit code is emailed to the account's address. It works once, expires in 10 minutes, and allows 5 wrong tries; **send a new code** is available after 30 seconds. Each new sign-in needs a new code; reloading the page does not.
+- The code is created, emailed, and checked by the **sign-in code server** (`server/`, hosted on Render), never in the browser. A correct code adds a claim to that sign-in session, and the database rules refuse all CRM data until it is there, so skipping the screen gets nobody in. The server stores only a keyed hash of each code (`email_codes/{uid}`, which browsers cannot read).
+- **Local mode:** run `npm.cmd run code-server:local` in a third terminal (after the emulators). Codes are printed in that terminal instead of being emailed.
+
+## Sign-in code server (Render + Gmail)
+
+One-time setup, done by whoever manages the project:
+
+1. **A Gmail account to send codes.** Use one made for the CRM (not a personal account). Turn on **2-Step Verification** (myaccount.google.com → Security), then create an **App password** (Security → App passwords) and keep the 16-character password for step 3.
+2. **A Firebase service account key.** Firebase console → Project settings → Service accounts → **Generate new private key**. Keep the JSON file for step 3, and delete it afterwards. Never commit it.
+3. **Render.** Sign up at render.com with GitHub, then **New → Blueprint** and pick this repository. Render reads `render.yaml` and creates a free web service named `eacomm-crm-code`. Fill in:
+   - `FIREBASE_SERVICE_ACCOUNT`: the whole contents of the JSON file
+   - `GMAIL_USER`: the Gmail address
+   - `GMAIL_APP_PASSWORD`: the app password (spaces are fine)
+   - `CODE_SECRET` is generated by Render; `ALLOWED_ORIGINS` already lists the live site. Add any other address the app is opened from (a preview channel or custom domain), comma-separated.
+4. **Check the address.** Render shows the service URL (normally `https://eacomm-crm-code.onrender.com`). If it is different, put it in `.env.production` (`VITE_CODE_SERVER_URL`) and push. Opening `<that URL>/health` should show `{"ok":true}`.
+
+Notes:
+- The free plan sleeps after 15 minutes without use; the first sign-in after that can wait 30–60 seconds. The sign-in page wakes the server as soon as it opens, so it is usually awake by the time the password is typed.
+- If no email arrives, open the service's **Logs** in Render. "Sending the code email failed" usually means a wrong app password, or that Render is blocking outgoing mail from free services; in that case the server can send through an email API such as Brevo instead.
+- Gmail allows about 500 emails a day, plenty for this team. Ask people to check their spam folder the first time.
 
 ## Team and roles
 
