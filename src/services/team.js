@@ -28,6 +28,13 @@ export const removeInvite = email => deleteDoc(doc(db, 'invites', normalizeEmail
 /** Changes a person's role or switches their account on or off (administrators). */
 export const updateMember = (uid, changes) => updateDoc(doc(db, 'users', uid), { ...changes, updated_at: serverTimestamp() })
 
+/**
+ * Removes a person from the CRM (administrators). Their profile is deleted, so they cannot sign
+ * in; the clients, deals, and billing statements they worked on stay. To let them back in later,
+ * add them again.
+ */
+export const removeMember = uid => deleteDoc(doc(db, 'users', uid))
+
 /** Live list of invites still waiting to be used (administrators). */
 export function watchInvites(onInvites, onError) {
   return onSnapshot(collection(db, 'invites'), snapshot => onInvites(snapshot.docs.map(invite => ({ ...invite.data(), id: invite.id }))), onError)

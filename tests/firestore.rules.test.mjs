@@ -274,6 +274,14 @@ test('an invited person creates their own profile with the invited role, and nob
   await denied(setDoc(doc(stranger, `users/${strangerUid}`), { full_name: 'Stranger', email: 'stranger@eacomm.test', role: 'sales_rep', is_active: true }))
 })
 
+test('only admins can remove a person, who then loses access but their deals stay', async () => {
+  await denied(deleteDoc(doc(rep, `users/${ids.otherRep}`)))
+  await denied(deleteDoc(doc(rep, `users/${ids.rep}`)))
+  await allowed(deleteDoc(doc(admin, `users/${ids.otherRep}`)))
+  await denied(getDoc(doc(otherRep, 'deals/other-deal')))
+  assert.equal((await getDoc(doc(admin, 'deals/other-deal'))).data().title, 'Other rep deal')
+})
+
 /* ---------- Invoice number counter ---------- */
 
 test('the invoice counter can only go up by exactly one', async () => {
