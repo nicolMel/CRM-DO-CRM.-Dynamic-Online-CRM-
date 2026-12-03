@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { UserPlus, Users, Trash2 } from 'lucide-react'
 import { PageHeader, InitialsBadge, EmptyState, CopyButton } from './ui.jsx'
-import { ROLES, inviteUser, removeInvite, updateMember, watchInvites } from '../services/team.js'
+import { ROLES, inviteUser, removeInvite, removeMember, updateMember, watchInvites } from '../services/team.js'
 
 const roleName = role => ROLES.find(([value]) => value === role)?.[1] ?? role
 
@@ -62,6 +62,21 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
     change(member, { is_active: !member.is_active }, member.is_active ? `${member.full_name} can no longer sign in.` : `${member.full_name} can sign in again.`)
   }
 
+  async function remove(member) {
+    const ok = await askConfirm({
+      title: `Remove ${member.full_name || member.email}?`,
+      body: 'They are signed out and can no longer sign in. The clients, deals, and billing statements they worked on stay. To give them access again later, add them again.',
+      confirmLabel: 'Remove', danger: true,
+    })
+    if (!ok) return
+    try {
+      await removeMember(member.id)
+      notify(`${member.full_name || member.email} removed from the CRM.`)
+    } catch (failure) {
+      notify(failure.message, 'error')
+    }
+  }
+
   async function cancelInvite(invite) {
     const ok = await askConfirm({ title: `Remove ${invite.email}?`, body: 'They will not be able to sign in with this address.', confirmLabel: 'Remove', danger: true })
     if (!ok) return
@@ -79,7 +94,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
 
       {adding && (
         <section className="panel team-add">
-          <header><div><b>Add a user</b><small>They sign in with Google using this address, then confirm with a link sent to it.</small></div></header>
+          <header><div><b>Add a user</b><small>They sign in with Google using this address, then enter the code emailed to it.</small></div></header>
           <form className="team-form" onSubmit={submit}>
             <label className="field"><span>Full name</span><input name="full_name" required autoComplete="off" /></label>
             <label className="field"><span>Gmail address</span><input name="email" type="email" required autoComplete="off" placeholder="name@gmail.com" /></label>
@@ -120,7 +135,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
 
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Access</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Access</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {members.map(member => {
               const self = member.id === profile.uid
@@ -143,6 +158,9 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
                         {member.is_active ? 'Turn off' : 'Turn on'}
                       </button>
                     )}
+                  </td>
+                  <td data-label="Actions" className="row-actions">
+                    {!self && <button type="button" className="icon-btn" onClick={() => remove(member)} aria-label={`Remove ${member.full_name || member.email}`} title="Remove"><Trash2 size={15} /></button>}
                   </td>
                 </tr>
               )
