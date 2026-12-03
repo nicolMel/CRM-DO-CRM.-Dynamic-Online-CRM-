@@ -1062,8 +1062,23 @@ body { margin: 0; min-width: 320px; }
 .app-shell .money-fx[data-inline] small { margin-left: 4px; }
 .app-shell .deal-card strong .money-fx small { font-size: 11.5px; }
 
-.app-shell .copy-line { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
-.app-shell .copy-line > a { min-width: 0; overflow-wrap: anywhere; color: inherit; text-decoration: none; }
+.app-shell .copy-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-shell .copy-line > a {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  color: inherit;
+  text-decoration: none;
+}
 .app-shell td .copy-line > a { color: var(--green); }
 .app-shell .copy-line > a:hover { text-decoration: underline; }
 .app-shell td .copy-line { display: flex; }
@@ -1152,7 +1167,11 @@ body { margin: 0; min-width: 320px; }
   .app-shell .drawer-list-row { flex-wrap: wrap; }
 }
 .app-shell .statement-form select { width: 100%; }
-.app-shell td .copy-line > a, .app-shell td .copy-line > small { white-space: nowrap; overflow-wrap: normal; }
+.app-shell td .copy-line > a,
+.app-shell td .copy-line > small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .app-shell .ms-main small { display: block; }
 .app-shell .drawer-section > header { flex-wrap: wrap; }
 .app-shell .drawer-section h3 { white-space: nowrap; }
