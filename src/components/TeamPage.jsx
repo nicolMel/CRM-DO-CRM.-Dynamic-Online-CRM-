@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { UserPlus, Users, Trash2 } from 'lucide-react'
+import { UserPlus, Users, Trash2, Pencil, Check, X } from 'lucide-react'
 import { PageHeader, InitialsBadge, EmptyState, CopyButton } from './ui.jsx'
-import { ROLES, inviteUser, removeInvite, removeMember, updateMember, watchInvites } from '../services/team.js'
+import { ROLES, inviteUser, removeInvite, removeMember, renameMember, updateMember, watchInvites } from '../services/team.js'
 
 const roleName = role => ROLES.find(([value]) => value === role)?.[1] ?? role
 
@@ -14,6 +14,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [renaming, setRenaming] = useState({ id: '', name: '' })
 
   const [inviteError, setInviteError] = useState('')
   // One listener for the page's lifetime (no dependencies, so it never re-subscribes).
@@ -21,6 +22,8 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
 
   const members = [...users].sort((a, b) => Number(b.is_active) - Number(a.is_active) || String(a.full_name).localeCompare(String(b.full_name)))
   const activeCount = users.filter(u => u.is_active).length
+  // You may change your own role only while another active administrator remains.
+  const otherAdmins = users.filter(u => u.is_active && u.role === 'admin' && u.id !== profile.uid).length
 
   async function submit(event) {
     event.preventDefault()
@@ -48,6 +51,30 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
     } catch (failure) {
       notify(failure.message, 'error')
     }
+  }
+
+  async function saveName(event, member) {
+    event.preventDefault()
+    try {
+      const name = await renameMember(member.id, renaming.name)
+      setRenaming({ id: '', name: '' })
+      notify(member.id === profile.uid ? `Your name is now ${name}. It shows everywhere after you reload the page.` : `Name changed to ${name}.`)
+    } catch (failure) {
+      notify(failure.message, 'error')
+    }
+  }
+
+  async function changeRole(member, role) {
+    const self = member.id === profile.uid
+    if (self) {
+      const ok = await askConfirm({
+        title: `Make yourself ${roleName(role).toLowerCase()}?`,
+        body: "You lose administrator access: the Team page, marking statements Paid, and seeing everyone's deals. Another administrator can change it back. Sign in again to see the change.",
+        confirmLabel: 'Change my role', danger: true,
+      })
+      if (!ok) return
+    }
+    change(member, { role }, self ? 'Your role was changed. Sign in again to see it.' : `${member.full_name} is now ${roleName(role).toLowerCase()}.`)
   }
 
   async function toggleActive(member) {
@@ -141,12 +168,29 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
               const self = member.id === profile.uid
               return (
                 <tr key={member.id} data-inactive={!member.is_active || undefined}>
-                  <td data-label="Name"><span className="company-cell"><InitialsBadge name={member.full_name || member.email} size={30} round /><span><b>{member.full_name || '—'}</b>{self && <small>You</small>}</span></span></td>
+                  <td data-label="Name">
+                    {renaming.id === member.id ? (
+                      <form className="rename-form" onSubmit={event => saveName(event, member)}>
+                        <input aria-label={`New name for ${member.full_name || member.email}`} value={renaming.name} maxLength={80} autoFocus
+                          onChange={event => setRenaming({ id: member.id, name: event.target.value })}
+                          onKeyDown={event => { if (event.key === 'Escape') setRenaming({ id: '', name: '' }) }} />
+                        <button className="icon-btn" aria-label="Save name" title="Save"><Check size={15} /></button>
+                        <button type="button" className="icon-btn" aria-label="Cancel" title="Cancel" onClick={() => setRenaming({ id: '', name: '' })}><X size={15} /></button>
+                      </form>
+                    ) : (
+                      <span className="company-cell">
+                        <InitialsBadge name={member.full_name || member.email} size={30} round />
+                        <span><b>{member.full_name || '—'}</b>{self && <small>You</small>}</span>
+                        <button type="button" className="icon-btn rename-btn" onClick={() => setRenaming({ id: member.id, name: member.full_name || '' })}
+                          aria-label={`Edit name of ${member.full_name || member.email}`} title="Edit name"><Pencil size={14} /></button>
+                      </span>
+                    )}
+                  </td>
                   <td data-label="Email"><span className="copy-line"><a href={`mailto:${member.email}`}>{member.email}</a><CopyButton value={member.email} label={`Copy ${member.email}`} /></span></td>
                   <td data-label="Role">
-                    {self ? roleName(member.role) : (
+                    {self && !otherAdmins ? <span title="Add another administrator before changing your own role.">{roleName(member.role)}</span> : (
                       <select className="status-select" aria-label={`Role for ${member.full_name}`} value={member.role}
-                        onChange={e => change(member, { role: e.target.value }, `${member.full_name} is now ${roleName(e.target.value).toLowerCase()}.`)}>
+                        onChange={e => changeRole(member, e.target.value)}>
                         {ROLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     )}
