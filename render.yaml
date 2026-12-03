@@ -19,7 +19,12 @@ services:
         value: https://crm-eacomm.web.app,https://crm-eacomm.firebaseapp.com
       - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
+      # Render's free plan blocks SMTP, so codes are sent through the Gmail API over HTTPS.
       - key: GMAIL_USER
         sync: false
-      - key: GMAIL_APP_PASSWORD
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
