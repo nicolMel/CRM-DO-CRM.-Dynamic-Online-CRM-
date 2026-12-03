@@ -8,7 +8,12 @@
 //   FIREBASE_SERVICE_ACCOUNT  the Firebase service account JSON (the whole file's contents)
 //   CODE_SECRET               a long random string used to hash codes
 //   GMAIL_USER                the Gmail address that sends the codes
-//   GMAIL_APP_PASSWORD        that account's 16-character app password
+//   GMAIL_CLIENT_ID           Google Cloud OAuth client (Desktop app) for the Gmail API
+//   GMAIL_CLIENT_SECRET       that client's secret
+//   GMAIL_REFRESH_TOKEN       made once with `npm run gmail-token` in this folder
+//                             The Gmail API works over HTTPS, which Render's free plan allows.
+//   GMAIL_APP_PASSWORD        instead of the three above, on hosts that allow outgoing SMTP.
+//                             Render's free plan blocks SMTP ports, so this times out there.
 //   ALLOWED_ORIGINS           comma-separated sites allowed to call this server
 //                             e.g. https://crm-eacomm.web.app,https://crm-eacomm.firebaseapp.com
 //
@@ -22,6 +27,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
 import nodemailer from 'nodemailer'
 import { CodeError, codeEmail, createCodeService } from './codes.mjs'
+import { createGmailApiSender } from './gmail.mjs'
 
 const env = process.env
 const local = Boolean(env.FIRESTORE_EMULATOR_HOST && env.FIREBASE_AUTH_EMULATOR_HOST)
@@ -35,7 +41,16 @@ const allowed = new Set((env.ALLOWED_ORIGINS || (local ? 'http://localhost:5173,
   .split(',').map(origin => origin.trim().replace(/\/$/, '')).filter(Boolean))
 
 let sendMail
-if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) {
+if (env.GMAIL_REFRESH_TOKEN) {
+  const send = createGmailApiSender({
+    user: required('GMAIL_USER'),
+    clientId: required('GMAIL_CLIENT_ID'),
+    clientSecret: required('GMAIL_CLIENT_SECRET'),
+    refreshToken: env.GMAIL_REFRESH_TOKEN,
+  })
+  sendMail = async ({ to, code, name }) => send({ to, ...codeEmail({ code, name }) })
+} else if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) {
+  // Gmail SMTP: only for hosts that allow outgoing SMTP (Render's free plan does not).
   const transport = nodemailer.createTransport({ service: 'gmail', auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD } })
   sendMail = async ({ to, code, name }) => {
     const message = codeEmail({ code, name })
@@ -44,7 +59,7 @@ if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) {
 } else if (local) {
   sendMail = async ({ to, code }) => console.log(`[local] sign-in code for ${to}: ${code}`)
 } else {
-  required('GMAIL_USER')
+  required('GMAIL_REFRESH_TOKEN')
 }
 
 const codes = createCodeService({ auth: getAuth(app), db: getFirestore(app), sendMail, secret })
