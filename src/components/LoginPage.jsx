@@ -43,33 +43,60 @@ const GoogleMark = () => (
   </svg>
 )
 
-/* Second sign-in step: the person opens a one-time link sent to their email. */
+/* Second sign-in step: the 6-digit code emailed to the account. */
 function VerifyCard({ step, error, info, busy }) {
+  const [code, setCode] = useState('')
   const [wait, setWait] = useState(30)
   useEffect(() => {
     if (wait <= 0) return
     const timer = setTimeout(() => setWait(seconds => seconds - 1), 1000)
     return () => clearTimeout(timer)
   }, [wait])
+  const complete = code.length === 6
+  function change(value) {
+    const digits = value.replace(/\D/g, '').slice(0, 6)
+    setCode(digits)
+    // Pasting or typing the last digit submits straight away.
+    if (digits.length === 6 && !busy) step.onConfirm(digits)
+  }
+  function resend() {
+    setWait(30)
+    setCode('')
+    step.onResend()
+  }
   return (
-    <div className="lp-card" role="region" aria-labelledby="verify-title">
+    <form className="lp-card" aria-labelledby="verify-title" onSubmit={event => { event.preventDefault(); if (complete) step.onConfirm(code) }}>
       <p className="lp-eyebrow">Step 2 of 2</p>
-      <h2 id="verify-title">Check your email</h2>
+      <h2 id="verify-title">Enter your code</h2>
       <p className="lp-sub">
-        {step.sent ? 'We sent a one-time sign-in link to ' : 'Send a one-time sign-in link to '}<b>{step.email}</b>.
-        {' '}Open it in this browser to finish signing in.
+        {step.sent ? 'We emailed a 6-digit code to ' : 'Get a 6-digit code sent to '}<b>{step.email}</b>.
+        {step.sent && ' It expires in 10 minutes.'}
       </p>
-      <div className="lp-verify-icon" aria-hidden="true">
-        <Svg size={28}><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></Svg>
-      </div>
-      {error && <p className="lp-error" role="alert">{error}</p>}
-      {info && <p className="lp-hint" role="status">{info}</p>}
-      <button type="button" className="lp-submit" disabled={busy || (step.sent && wait > 0)} onClick={() => { setWait(30); step.onResend() }}>
-        {busy ? 'Sending…' : step.sent ? (wait > 0 ? `Resend link in ${wait}s` : 'Resend link') : 'Send sign-in link'}
-      </button>
+      {step.sent ? (
+        <>
+          <label>Sign-in code
+            <span className="lp-field">
+              <input className="lp-code" value={code} onChange={event => change(event.target.value)} inputMode="numeric" autoComplete="one-time-code"
+                pattern="[0-9]{6}" maxLength={7} placeholder="000000" autoFocus aria-describedby="code-help" disabled={busy} />
+            </span>
+          </label>
+          {error && <p className="lp-error" role="alert">{error}</p>}
+          {info && <p className="lp-hint" role="status">{info}</p>}
+          <button className="lp-submit" disabled={busy || !complete}>{busy ? 'Checking…' : 'Verify and sign in'}</button>
+          <p className="lp-help" id="code-help">
+            Didn't get it? Check your spam folder, or{' '}
+            <button type="button" className="lp-link" onClick={resend} disabled={busy || wait > 0}>{wait > 0 ? `send a new code in ${wait}s` : 'send a new code'}</button>.
+          </p>
+        </>
+      ) : (
+        <>
+          {error && <p className="lp-error" role="alert">{error}</p>}
+          {info && <p className="lp-hint" role="status">{info}</p>}
+          <button type="button" className="lp-submit" disabled={busy} onClick={resend}>{busy ? 'Sending…' : 'Send code'}</button>
+        </>
+      )}
       <p className="lp-help"><button type="button" className="lp-link" onClick={step.onCancel} disabled={busy}>Use a different account</button></p>
-      <p className="lp-help">The link works once. Check your spam folder if it does not arrive within a minute.</p>
-    </div>
+    </form>
   )
 }
 

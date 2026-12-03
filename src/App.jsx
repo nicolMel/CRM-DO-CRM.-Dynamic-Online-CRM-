@@ -3,8 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase/config'
 import {
-  VERIFIED_STORAGE_KEY, completeVerification, isVerified, loginUser, loginWithGoogle, logoutUser,
-  openedFromVerificationLink, resetPassword, sendVerificationLink,
+  confirmSignInCode, hasVerifiedCode, loginUser, loginWithGoogle, logoutUser, requestSignInCode, resetPassword, wakeCodeServer,
 } from './firebase/auth'
 import { acceptInvite } from './services/team'
 import Dashboard from './components/Dashboard'
@@ -20,30 +19,25 @@ const authMessages = {
   'auth/network-request-failed': 'Check your internet connection and try again.',
   'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
   'auth/operation-not-allowed': 'This sign-in method is not turned on yet. Ask an administrator.',
-  'auth/invalid-action-code': 'This sign-in link has expired or was already used. Send a new one.',
-  'auth/expired-action-code': 'This sign-in link has expired. Send a new one.',
   'permission-denied': 'Your account does not have access to the CRM. Ask an administrator.',
-  'auth/unauthorized-continue-uri': 'This site is not allowed to send sign-in links yet. Ask an administrator.',
 }
 const quietCodes = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
-// The emailed link's code works once; development mode runs effects twice, so handle it once per page load.
-let linkHandled = false
 const friendly = e => authMessages[e?.code] || e?.message || 'Something went wrong. Try again.'
 
 export default function App() {
   const [profile,setProfile]=useState(null), [checking,setChecking]=useState(true)
-  const [verified,setVerified]=useState(false), [linkSentTo,setLinkSentTo]=useState('')
+  const [verified,setVerified]=useState(false), [codeSent,setCodeSent]=useState(false)
   const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [error,setError]=useState(''), [info,setInfo]=useState(''), [busy,setBusy]=useState(false)
   // Holds a profile-check failure so the sign-out that follows does not wipe the message.
   const rejection = useRef('')
-  // Set by a sign-in on this page, so the emailed link goes out once, right after it.
+  // Set by a sign-in on this page, so the code is emailed once, right after it.
   const freshSignIn = useRef(false)
 
   useEffect(()=>onAuthStateChanged(auth,async user=>{
     if(!user){
       setProfile(null)
       setVerified(false)
-      setLinkSentTo('')
+      setCodeSent(false)
       setError(rejection.current)
       rejection.current=''
       setChecking(false)
@@ -58,11 +52,11 @@ export default function App() {
       if(data.is_active!==true) throw new Error('Your account is inactive. Contact an administrator.')
       if(!['admin','sales_rep'].includes(data.role)) throw new Error('Your account has an invalid role.')
       setProfile({...data,uid:user.uid,email:data.email||user.email})
-      const done=isVerified(user.uid)
+      const done=await hasVerifiedCode(user)
       setVerified(done)
       if(!done&&freshSignIn.current){
         freshSignIn.current=false
-        sendVerificationLink(user.email).then(()=>setLinkSentTo(user.email)).catch(e=>setError(friendly(e)))
+        requestSignInCode().then(()=>setCodeSent(true)).catch(e=>setError(friendly(e)))
       }
     }catch(e){
       const message=friendly(e)
@@ -75,37 +69,8 @@ export default function App() {
     finally{setChecking(false)}
   }),[])
 
-  // Opened from the emailed link: finish the second step, but only on top of a sign-in made in
-  // this browser, so the link alone is never enough to get in.
-  useEffect(()=>{
-    if(linkHandled||!openedFromVerificationLink()) return
-    linkHandled=true
-    ;(async()=>{
-      await auth.authStateReady()
-      const current=auth.currentUser
-      if(!current){
-        window.history.replaceState(null,'',window.location.pathname)
-        setError('Sign in first, then open the newest link from your email in this same browser.')
-        return
-      }
-      try{
-        const user=await completeVerification(current.email)
-        if(user.uid!==current.uid){ rejection.current='That link belongs to a different account. Sign in again.'; await logoutUser(); return }
-        setVerified(true)
-      }catch(e){
-        window.history.replaceState(null,'',window.location.pathname)
-        setError(friendly(e))
-      }
-    })()
-  },[])
-
-  // The link is often opened in a new tab: this tab moves on as soon as that tab finishes.
-  useEffect(()=>{
-    if(!profile||verified) return
-    const onStorage=event=>{ if(event.key===VERIFIED_STORAGE_KEY&&isVerified(profile.uid)) setVerified(true) }
-    window.addEventListener('storage',onStorage)
-    return ()=>window.removeEventListener('storage',onStorage)
-  },[profile,verified])
+  // Render's free plan sleeps when idle: wake the code server while the person is still typing.
+  useEffect(()=>{ wakeCodeServer() },[])
 
   useEffect(()=>{
     if(profile&&verified) updateDoc(doc(db,'users',profile.uid),{last_login_at:serverTimestamp()}).catch(()=>{})
@@ -123,8 +88,14 @@ export default function App() {
   }
   async function resend(){
     if(!profile) return
-    setBusy(true);setError('')
-    try{await sendVerificationLink(auth.currentUser?.email||profile.email);setLinkSentTo(auth.currentUser?.email||profile.email);setInfo('A new sign-in link is on its way.')}
+    setBusy(true);setError('');setInfo('')
+    try{await requestSignInCode();setCodeSent(true);setInfo('A new code is on its way.')}
+    catch(err){setError(friendly(err))}
+    finally{setBusy(false)}
+  }
+  async function confirm(code){
+    setBusy(true);setError('');setInfo('')
+    try{await confirmSignInCode(code);setVerified(true)}
     catch(err){setError(friendly(err))}
     finally{setBusy(false)}
   }
@@ -145,5 +116,5 @@ export default function App() {
   if(profile&&verified)return <Dashboard key={profile.uid} profile={profile} onLogout={logoutUser}/>
   return <LoginPage email={email} setEmail={setEmail} password={password} setPassword={setPassword} error={error} info={info} busy={busy}
     onSubmit={submit} onForgot={forgot} onGoogle={google}
-    verifyStep={profile?{email:auth.currentUser?.email||profile.email,sent:!!linkSentTo,onResend:resend,onCancel:startOver}:null}/>
+    verifyStep={profile?{email:auth.currentUser?.email||profile.email,sent:codeSent,onResend:resend,onConfirm:confirm,onCancel:startOver}:null}/>
 }
