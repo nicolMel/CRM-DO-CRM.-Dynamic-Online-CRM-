@@ -3,6 +3,21 @@ import { formatDate, invoiceAmount } from './format.js'
 import { currencyOf, formatCode, toPhp } from './currency.js'
 import { addressLines } from './address.js'
 import { longDate, statementItems, termWords, daysBetween, DEFAULT_TERM_DAYS } from './statements.js'
+import { WORDMARK } from './wordmark.js'
+
+/** Draws the company name in Century Gothic (stored as outlines) with its baseline at y. */
+function drawWordmark(pdf, x, y, size) {
+  const k = size / 1000
+  const ops = []
+  for (const [, op, numbers] of WORDMARK.path.matchAll(/([mlch])([-\d,]*)/g)) {
+    const n = numbers ? numbers.split(',').map(v => Number(v) * k) : []
+    for (let i = 0; i < n.length; i += 2) { n[i] += x; n[i + 1] += y }
+    ops.push({ op, c: n })
+  }
+  pdf.setFillColor(pdf.getTextColor())
+  pdf.path(ops).fill()
+  return WORDMARK.width * k
+}
 
 const amountFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pesoValue = value => ({ peso: Number(value ?? 0) })
@@ -83,21 +98,28 @@ export async function buildStatementPdf(statement, status = statement.status) {
   pdf.setProperties({ title: `Billing Statement ${statement.invoice_number ?? ''}`, author: COMPANY.name })
   pdf.setTextColor(0)
 
-  // Letterhead: logo, then the company block to its right.
+  // Letterhead: the logo, as tall as the company block beside it, then the block itself.
   const logo = await loadLogo()
   const textLeft = left + 262
-  if (logo) pdf.addImage(logo, 'PNG', textLeft - 92, 26, 76, 57)
-  pdf.setFont('helvetica', 'normal').setFontSize(20)
-  pdf.text(COMPANY.name, textLeft, 48)
-  pdf.setFontSize(8)
-  ;[...COMPANY.address, COMPANY.contact, COMPANY.tin].forEach((line, i) => pdf.text(ascii(line), textLeft, 62 + i * 10))
+  const nameSize = 20
+  const nameBaseline = 48
+  const details = [...COMPANY.address, COMPANY.contact, COMPANY.tin]
+  const blockTop = nameBaseline - WORDMARK.capHeight / 1000 * nameSize
+  const blockBottom = 62 + (details.length - 1) * 10 + 2
+  // eacomm-mark.png is 300 x 300 with the mark itself at x 9-290, y 51-247; scale it so the
+  // mark (not the empty space around it) spans the block's height, never stretched.
+  const scale = (blockBottom - blockTop) / 196
+  if (logo) pdf.addImage(logo, 'PNG', textLeft - 14 - 290 * scale, blockTop - 51 * scale, 300 * scale, 300 * scale)
+  drawWordmark(pdf, textLeft, nameBaseline, nameSize)
+  pdf.setFont('helvetica', 'normal').setFontSize(8)
+  details.forEach((line, i) => pdf.text(ascii(line), textLeft, 62 + i * 10))
 
   // Title, statement number, and date issued.
   let y = 132
   pdf.setFontSize(22)
   pdf.text('BILLING STATEMENT', left, y)
-  pdf.setLineWidth(1).setDrawColor(0).line(left, y + 3, left + pdf.getTextWidth('BILLING STATEMENT'), y + 3)
-  pdf.setLineWidth(.6).line(left + pdf.getTextWidth('BILLING STATEMENT') + 6, y + 3, right, y + 3)
+  // One even rule under the title, across the full width of the page content.
+  pdf.setLineWidth(.8).setDrawColor(0).line(left, y + 5, right, y + 5)
   pdf.setFontSize(10)
   y += 20
   pdf.text(`Statement Number: ${ascii(statement.invoice_number)}`, left, y)
