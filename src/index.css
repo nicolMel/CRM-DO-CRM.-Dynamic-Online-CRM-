@@ -1213,7 +1213,7 @@ body { margin: 0; min-width: 320px; }
 }
 
 /* "Show archived" (administrators): adds archived records back into a list, greyed out. */
-.app-shell .archived-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.app-shell .archived-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; margin-right: auto; }
 .app-shell .archived-toggle input { accent-color: var(--green); width: 15px; height: 15px; }
 .app-shell tr[data-inactive] > td, .app-shell td[data-inactive] { color: var(--muted); }
 
