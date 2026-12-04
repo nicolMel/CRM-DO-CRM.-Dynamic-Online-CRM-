@@ -234,6 +234,14 @@
 .metric small { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .metric small[data-tone="good"] { background: var(--green-tint); color: var(--green); }
 .metric small[data-tone="alert"] { background: var(--red-tint); color: var(--red-ink); }
+/* Compact summary cards. */
+.metrics { gap: 10px; }
+.metric { gap: 4px; padding: 10px 14px; }
+.metricTop { gap: 8px; font-size: var(--text-caption, 12px); }
+.metricTop i { width: 26px; height: 26px; border-radius: 8px; }
+.metricTop i svg { width: 15px; height: 15px; }
+.metric strong { font-size: clamp(1rem, 1.25vw, 1.2rem); }
+.metric small { font-size: 11px; padding: 1px 7px; }
 
 /* Billing chart */
 .bigFigure { margin-top: 8px; font-size: clamp(1.25rem, 1.7vw, 1.5rem); font-weight: 800; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }

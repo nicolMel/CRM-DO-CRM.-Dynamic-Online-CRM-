@@ -1191,12 +1191,12 @@ body { margin: 0; min-width: 320px; }
 
 /* Milestones: one quiet heading row per project (deal), with its milestones under it.
    The small bar is the whole deal: paid, billed, scheduled, and (empty track) not scheduled yet. */
-.app-shell tr.project-row th { padding: 14px 16px 8px; background: var(--surface); border-top: 1px solid var(--panel-line); border-bottom: 1px solid var(--line); text-align: left; font-size: inherit; color: inherit; }
+.app-shell tr.project-row th { padding: 11px 16px; background: var(--green-tint); box-shadow: inset 3px 0 0 var(--green); border-top: 1px solid var(--panel-line); border-bottom: 1px solid var(--line); text-align: left; font-size: inherit; color: inherit; }
 .app-shell tbody tr.project-row:first-child th { border-top: 0; }
 .app-shell tr.project-row:hover { background: transparent; }
 .app-shell .project-row th { white-space: normal; }
 .app-shell .project-row th > span { display: inline-flex; align-items: baseline; gap: 8px; }
-.app-shell .project-row .project-name b { font-weight: 700; }
+.app-shell .project-row .project-name b { font-weight: 700; color: var(--deep); }
 .app-shell .project-row .project-name small { color: var(--muted); font-weight: 500; font-size: var(--text-caption, 12px); }
 .app-shell .project-row .project-progress { float: right; align-items: center; gap: 10px; font-size: var(--text-caption, 12px); font-weight: 500; color: var(--muted); }
 .app-shell .project-row .project-progress b { color: inherit; font-weight: 600; min-width: 58px; }
@@ -1238,4 +1238,63 @@ body { margin: 0; min-width: 320px; }
   .app-shell .table-wrap tr.company-row th { display: block; padding: 0; background: transparent; border: 0; }
   .app-shell .company-meta { float: none; display: flex; flex-wrap: wrap; margin-top: 6px; }
   .app-shell tr.company-row ~ tr.project-row th, .app-shell tr.company-row ~ tr:not(.company-row):not(.project-row) td:first-child { padding-left: 0; }
+}
+
+/* Sales Pipeline: layout switch, compact board cards, and the sheet view. */
+.app-shell .pipeline-view-switch { display: inline-flex; gap: 2px; margin: 0 0 12px; padding: 3px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); }
+.app-shell .pipeline-view-switch button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: var(--text-detail); font-weight: 600; cursor: pointer; }
+.app-shell .pipeline-view-switch button[aria-pressed="true"] { background: var(--deep); color: #fff; }
+
+.app-shell .kanban { grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; }
+.app-shell .stage-column { min-height: 220px; padding: 0 8px 8px; }
+.app-shell .stage-heading { margin: 0 -8px 2px; padding: 10px 12px 6px; }
+.app-shell .deal-card { gap: 2px; padding: 9px 10px; margin-bottom: 7px; border-radius: 8px; font-size: 13px; }
+.app-shell .deal-card strong { margin: 2px 0 0; font-size: 14px; }
+.app-shell .deal-card .deal-probability { margin: 2px 0; }
+.app-shell .deal-card-actions { margin-top: 4px; }
+.app-shell .deal-card .deal-move { padding-block: 3px; font-size: var(--text-caption); }
+
+.app-shell .pipeline-sheet table { min-width: 760px; }
+.app-shell .pipeline-sheet td { padding-block: 8px; }
+.app-shell .sheet-stage { --stage-color: var(--stage-qualified); }
+.app-shell .sheet-stage[data-stage="Lead"] { --stage-color: var(--stage-lead); }
+.app-shell .sheet-stage[data-stage="Proposal Sent"] { --stage-color: var(--stage-proposal); }
+.app-shell .sheet-stage[data-stage="Closed Won"] { --stage-color: var(--stage-won); }
+.app-shell .sheet-stage[data-stage="Closed Lost"] { --stage-color: var(--stage-lost); }
+.app-shell tr.sheet-stage-row th { padding: 9px 14px; background: #eef1ef; border-top: 1px solid var(--panel-line); box-shadow: inset 3px 0 0 var(--stage-color); color: var(--ink); text-align: left; font-size: 13px; }
+.app-shell .sheet-stage:first-of-type tr.sheet-stage-row th { border-top: 0; }
+.app-shell .sheet-stage-row small { float: right; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.app-shell .sheet-stage-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.app-shell .sheet-stage-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--stage-color); }
+.app-shell .sheet-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 11px; text-align: center; }
+.app-shell .sheet-stage[data-over] tr.sheet-stage-row th { background: var(--green-tint); box-shadow: inset 3px 0 0 var(--green), inset 0 0 0 2px var(--green); }
+.app-shell .sheet-stage[data-over] td { background: #f5f9f4; }
+.app-shell tr.sheet-deal { cursor: pointer; }
+.app-shell tr.sheet-deal[data-dragging] { opacity: .4; }
+.app-shell .sheet-deal-name { display: flex; align-items: center; gap: 6px; }
+.app-shell .sheet-deal-name > span { display: grid; min-width: 0; }
+.app-shell .sheet-deal-name small { color: var(--muted); font-size: var(--text-caption); }
+.app-shell .sheet-grip { flex: none; display: grid; place-items: center; width: 22px; height: 28px; margin-left: -6px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #9aa59e; cursor: grab; touch-action: none; }
+.app-shell .sheet-grip:hover { background: var(--soft); color: var(--ink); }
+.app-shell .sheet-grip:active { cursor: grabbing; }
+.app-shell .sheet-probability { display: inline-flex; align-items: center; gap: 8px; width: 110px; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+.app-shell .pipeline-sheet .row-actions { white-space: nowrap; }
+.app-shell .pipeline-sheet .row-actions > * { vertical-align: middle; }
+.app-shell .pipeline-sheet .deal-move { margin-left: 6px; padding: 4px 6px; font-size: var(--text-caption); }
+.app-shell tr.sheet-empty td { padding: 10px 14px; color: var(--muted); font-size: var(--text-caption); font-style: italic; }
+.sheet-drag-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--green); border-radius: 8px; background: var(--surface, #fff); box-shadow: 0 12px 28px rgba(0,0,0,.18); font-size: 13px; white-space: nowrap; cursor: grabbing; }
+
+/* Compact stat cards: icon on the left, label above the figure, four across. */
+.app-shell .stats { gap: 10px; }
+.app-shell .stats.compact { margin: 0 0 14px; }
+.app-shell .stat { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; row-gap: 1px; align-items: center; padding: 10px 14px; }
+.app-shell .stat .stat-top { display: contents; }
+.app-shell .stat .stat-top span { grid-column: 2; grid-row: 1; overflow: hidden; font-size: var(--text-caption, 12px); text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .stat .stat-top i { grid-column: 1; grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 8px; }
+.app-shell .stat .stat-top svg { width: 15px; height: 15px; }
+.app-shell .stat > b { grid-column: 2; grid-row: 2; margin: 0; font-size: clamp(1rem, 1.25vw, 1.2rem); line-height: 1.2; overflow-wrap: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 700px) {
+  .app-shell .stats { gap: 8px; }
+  .app-shell .stat { padding: 9px 11px; column-gap: 8px; }
+  .app-shell .stat .stat-top i { width: 26px; height: 26px; }
 }
