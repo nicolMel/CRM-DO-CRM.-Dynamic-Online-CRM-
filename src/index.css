@@ -831,17 +831,8 @@ body { margin: 0; min-width: 320px; }
 .app-shell .split-legend li { display: inline-flex; align-items: center; gap: 7px; }
 .app-shell .split-legend i { width: 10px; height: 10px; border-radius: 3px; }
 .app-shell .split-legend b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
-.app-shell .receivables-panel, .app-shell .progress-panel { margin: 0 0 18px; }
+.app-shell .receivables-panel { margin: 0 0 18px; }
 .app-shell .receivables-panel .split-bar { padding: 16px 18px 18px; }
-.app-shell .deal-progress { display: grid; margin: 0; padding: 4px 18px 12px; list-style: none; }
-.app-shell .deal-progress > li { display: grid; grid-template-columns: minmax(160px, 260px) minmax(0, 1fr); align-items: center; gap: 18px; padding: 12px 0; border-top: 1px solid var(--line); }
-.app-shell .deal-progress > li:first-child { border-top: 0; }
-.app-shell .deal-progress-name { display: grid; min-width: 0; }
-.app-shell .deal-progress-name b, .app-shell .deal-progress-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-shell .deal-progress-name small { color: var(--muted); font-size: var(--text-caption); }
-.app-shell .deal-progress .split-bar { gap: 6px; }
-.app-shell .deal-progress .split-track { height: 9px; }
-.app-shell .deal-progress .split-legend { font-size: var(--text-caption); }
 
 /* Loading placeholders */
 .app-shell .skeleton { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #eceff0 0%, #f6f8f7 50%, #eceff0 100%) 0 0 / 200% 100%; animation: skeleton-shimmer 1.3s ease-in-out infinite; }
@@ -892,7 +883,6 @@ body { margin: 0; min-width: 320px; }
   .app-shell .page-header-copy p { grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: var(--text-detail); }
   .app-shell .page-header-main .primary { grid-column: 2; grid-row: 1; min-height: 34px; padding: 6px 12px; gap: 6px; font-size: 13px; white-space: nowrap; box-shadow: 0 4px 10px -6px #1f3d1b99; }
   .app-shell .page-header-main .primary svg { width: 14px; height: 14px; }
-  .app-shell .deal-progress > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .app-shell .report-bars > div { grid-template-columns: 100px minmax(0, 1fr) 96px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1117,10 +1107,12 @@ body { margin: 0; min-width: 320px; }
 .app-shell .small-action.danger { color: var(--red-ink); }
 .app-shell .small-action.danger:hover { border-color: #d8000059; background: var(--red-tint); }
 .app-shell .small-action[data-tone="positive"] { color: var(--green); }
+/* Statement actions sit on one line: Mark as Paid (text) and small icon buttons. */
 .app-shell .statement-row-actions { white-space: nowrap; }
-.app-shell .statement-row-actions { min-width: 140px; }
-.app-shell .statement-row-actions .small-action { display: flex; justify-content: center; width: 100%; margin: 0 0 6px; }
-.app-shell .statement-row-actions .small-action:last-child { margin-bottom: 0; }
+.app-shell .statement-row-actions > * { vertical-align: middle; }
+.app-shell .statement-row-actions .small-action { margin: 0 4px 0 0; }
+.app-shell .icon-btn.danger { color: var(--red); }
+.app-shell .icon-btn.danger:hover:not(:disabled) { background: #fdecec; }
 
 .app-shell .note-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .app-shell .note-form textarea { min-height: 44px; padding: 10px 12px; border: 1px solid var(--control-line); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; resize: vertical; }
@@ -1197,19 +1189,27 @@ body { margin: 0; min-width: 320px; }
   .app-shell td[data-label="Company"] { min-width: 170px; }
 }
 
-/* Milestones: one heading row per project (deal), with its milestones under it. */
-.app-shell tr.project-row th { padding: 10px 16px; background: #f3f6f4; border-top: 1px solid var(--panel-line); border-bottom: 1px solid var(--line); text-align: left; font-size: inherit; color: var(--ink, inherit); }
+/* Milestones: one quiet heading row per project (deal), with its milestones under it.
+   The small bar is the whole deal: paid, billed, scheduled, and (empty track) not scheduled yet. */
+.app-shell tr.project-row th { padding: 14px 16px 8px; background: var(--surface); border-top: 1px solid var(--panel-line); border-bottom: 1px solid var(--line); text-align: left; font-size: inherit; color: inherit; }
 .app-shell tbody tr.project-row:first-child th { border-top: 0; }
 .app-shell tr.project-row:hover { background: transparent; }
-.app-shell .project-row th > span { display: inline-flex; align-items: baseline; gap: 8px; }
 .app-shell .project-row th { white-space: normal; }
-.app-shell .project-row .project-name small { color: var(--muted); font-weight: 500; }
-.app-shell .project-row .project-meta { float: right; color: var(--muted); font-weight: 500; font-size: var(--text-caption, 12px); }
+.app-shell .project-row th > span { display: inline-flex; align-items: baseline; gap: 8px; }
+.app-shell .project-row .project-name b { font-weight: 700; }
+.app-shell .project-row .project-name small { color: var(--muted); font-weight: 500; font-size: var(--text-caption, 12px); }
+.app-shell .project-row .project-progress { float: right; align-items: center; gap: 10px; font-size: var(--text-caption, 12px); font-weight: 500; color: var(--muted); }
+.app-shell .project-row .project-progress b { color: inherit; font-weight: 600; min-width: 58px; }
+.app-shell .mini-bar { display: inline-flex; width: 140px; height: 6px; overflow: hidden; border-radius: 999px; background: #eef1ee; }
+.app-shell .mini-bar i { display: block; height: 100%; }
+.app-shell .mini-bar i[data-part="paid"] { background: var(--green); }
+.app-shell .mini-bar i[data-part="billed"] { background: var(--stage-qualified); }
+.app-shell .mini-bar i[data-part="open"] { background: #d3dbd5; }
 @media (max-width: 700px) {
-  .app-shell .table-wrap tbody tr.project-row:not(.contacts-detail):not(.skeleton-row) { margin: 16px 0 8px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; }
+  .app-shell .table-wrap tbody tr.project-row:not(.contacts-detail):not(.skeleton-row) { margin: 18px 0 8px; padding: 0 2px; border: 0; background: transparent; box-shadow: none; }
   .app-shell .table-wrap tr.project-row th { display: block; padding: 0; background: transparent; border: 0; }
   .app-shell .project-row th > span { display: flex; flex-wrap: wrap; column-gap: 6px; }
-  .app-shell .project-row .project-meta { float: none; margin-top: 2px; }
+  .app-shell .project-row .project-progress { float: none; margin-top: 6px; align-items: center; }
 }
 
 /* "Show archived" (administrators): adds archived records back into a list, greyed out. */
