@@ -1,10 +1,23 @@
 // Small shared building blocks for the dashboard pages.
 import { useEffect, useState } from 'react'
-import { Check, Copy, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Plus } from 'lucide-react'
 import { calendarDay } from './workspaceDates.js'
 import { useRate } from './exchangeRate.js'
 import { currencyOf, formatAmount, toPhp } from '../lib/currency.js'
 import { milestoneLabel } from '../lib/statements.js'
+
+/* A table header that sorts its column when clicked (see useSort). */
+export function SortTh({ sort, column, children }) {
+  const active = sort.key === column
+  const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
+  return (
+    <th aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="th-sort" data-active={active || undefined} onClick={() => sort.toggle(column)}>
+        {children}<Icon size={12} aria-hidden="true" />
+      </button>
+    </th>
+  )
+}
 
 /* Page header: title, one-line description, optional action, and live figures shown as summary cards. */
 export function PageHeader({ title, sub, figures = [], action, actionLabel = 'Add new' }) {

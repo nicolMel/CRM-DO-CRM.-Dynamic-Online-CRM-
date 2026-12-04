@@ -28,6 +28,15 @@ export const removeInvite = email => deleteDoc(doc(db, 'invites', normalizeEmail
 /** Changes a person's role or switches their account on or off (administrators). */
 export const updateMember = (uid, changes) => updateDoc(doc(db, 'users', uid), { ...changes, updated_at: serverTimestamp() })
 
+/** Changes the name shown for a person (administrators). Deals keep the name they were saved with. */
+export async function renameMember(uid, fullName) {
+  const name = String(fullName ?? '').trim().replace(/\s+/g, ' ')
+  if (!name) throw new Error('Enter the person\'s full name.')
+  if (name.length > 80) throw new Error('Keep the name under 80 characters.')
+  await updateMember(uid, { full_name: name })
+  return name
+}
+
 /**
  * Removes a person from the CRM (administrators). Their profile is deleted, so they cannot sign
  * in; the clients, deals, and billing statements they worked on stay. To let them back in later,

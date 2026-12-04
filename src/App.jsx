@@ -26,7 +26,7 @@ const friendly = e => authMessages[e?.code] || e?.message || 'Something went wro
 
 export default function App() {
   const [profile,setProfile]=useState(null), [checking,setChecking]=useState(true)
-  const [verified,setVerified]=useState(false), [codeSent,setCodeSent]=useState(false)
+  const [verified,setVerified]=useState(false), [codeSent,setCodeSent]=useState(false), [sending,setSending]=useState(false)
   const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [error,setError]=useState(''), [info,setInfo]=useState(''), [busy,setBusy]=useState(false)
   // Holds a profile-check failure so the sign-out that follows does not wipe the message.
   const rejection = useRef('')
@@ -56,7 +56,8 @@ export default function App() {
       setVerified(done)
       if(!done&&freshSignIn.current){
         freshSignIn.current=false
-        requestSignInCode().then(()=>setCodeSent(true)).catch(e=>setError(friendly(e)))
+        setSending(true)
+        requestSignInCode().then(()=>setCodeSent(true)).catch(e=>setError(friendly(e))).finally(()=>setSending(false))
       }
     }catch(e){
       const message=friendly(e)
@@ -88,10 +89,10 @@ export default function App() {
   }
   async function resend(){
     if(!profile) return
-    setBusy(true);setError('');setInfo('')
+    setBusy(true);setSending(true);setError('');setInfo('')
     try{await requestSignInCode();setCodeSent(true);setInfo('A new code is on its way.')}
     catch(err){setError(friendly(err))}
-    finally{setBusy(false)}
+    finally{setBusy(false);setSending(false)}
   }
   async function confirm(code){
     setBusy(true);setError('');setInfo('')
@@ -116,5 +117,5 @@ export default function App() {
   if(profile&&verified)return <Dashboard key={profile.uid} profile={profile} onLogout={logoutUser}/>
   return <LoginPage email={email} setEmail={setEmail} password={password} setPassword={setPassword} error={error} info={info} busy={busy}
     onSubmit={submit} onForgot={forgot} onGoogle={google}
-    verifyStep={profile?{email:auth.currentUser?.email||profile.email,sent:codeSent,onResend:resend,onConfirm:confirm,onCancel:startOver}:null}/>
+    verifyStep={profile?{email:auth.currentUser?.email||profile.email,sent:codeSent,sending,onResend:resend,onConfirm:confirm,onCancel:startOver}:null}/>
 }
