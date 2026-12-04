@@ -1181,3 +1181,18 @@ body { margin: 0; min-width: 320px; }
 .app-shell .drawer-section h3 { white-space: nowrap; }
 .app-shell .panel + .table-wrap, .app-shell .team-add + .table-wrap { margin-top: 16px; }
 .app-shell .money-fx > span, .app-shell .money { white-space: nowrap; }
+
+/* Sortable table headers */
+.app-shell th[aria-sort] { padding: 0; }
+.app-shell .th-sort { display: inline-flex; align-items: center; gap: 5px; width: 100%; padding: 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.app-shell .th-sort svg { flex: none; opacity: .35; transition: opacity .15s; }
+.app-shell .th-sort:hover { color: var(--ink); }
+.app-shell .th-sort:hover svg, .app-shell .th-sort[data-active] svg { opacity: 1; }
+.app-shell .th-sort[data-active] { color: var(--deep); }
+.app-shell .th-sort:focus-visible { outline: 2px solid var(--deep); outline-offset: -2px; border-radius: 6px; }
+/* Emails may wrap anywhere so they never overlap the copy button, which also lets the browser
+   squeeze that column to a few letters. Give it a readable minimum on screens wide enough for tables. */
+@media (min-width: 701px) {
+  .app-shell td[data-label="Email / Phone"], .app-shell td[data-label="Email"] { min-width: 180px; }
+  .app-shell td[data-label="Company"] { min-width: 170px; }
+}

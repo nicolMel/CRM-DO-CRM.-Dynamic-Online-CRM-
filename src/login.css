@@ -143,3 +143,12 @@
 }
 .lp-field .lp-code { padding: 0 14px; font-size: 26px; font-weight: 650; letter-spacing: .5em; text-align: center; font-variant-numeric: tabular-nums; }
 .lp-field .lp-code::placeholder { color: #c9cfc7; letter-spacing: .5em; }
+
+/* The code step has less to show than the sign-in form: the card fits its content instead of
+   stretching to the full column, and a status line covers the wait while the code is sent. */
+@media (min-width: 901px) { .lp-card.lp-card-fit { align-self: center; } }
+.lp-sending { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--soft); color: var(--ink); font-size: 14px; line-height: 1.45; }
+.lp-sending b { font-weight: 650; }
+.lp-spinner { flex: none; width: 16px; height: 16px; margin-top: 2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: lp-spin .8s linear infinite; opacity: .7; }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lp-spinner { animation-duration: 2.4s; } }

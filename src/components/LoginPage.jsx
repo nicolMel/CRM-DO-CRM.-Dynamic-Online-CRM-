@@ -65,13 +65,19 @@ function VerifyCard({ step, error, info, busy }) {
     step.onResend()
   }
   return (
-    <form className="lp-card" aria-labelledby="verify-title" onSubmit={event => { event.preventDefault(); if (complete) step.onConfirm(code) }}>
+    <form className="lp-card lp-card-fit" aria-labelledby="verify-title" onSubmit={event => { event.preventDefault(); if (complete) step.onConfirm(code) }}>
       <p className="lp-eyebrow">Step 2 of 2</p>
       <h2 id="verify-title">Enter your code</h2>
       <p className="lp-sub">
         {step.sent ? 'We emailed a 6-digit code to ' : 'Get a 6-digit code sent to '}<b>{step.email}</b>.
         {step.sent && ' It expires in 10 minutes.'}
       </p>
+      {step.sending && (
+        <p className="lp-sending" role="status">
+          <span className="lp-spinner" aria-hidden="true" />
+          <span><b>Sending your code…</b> The first one can take up to a minute while the code service wakes up.</span>
+        </p>
+      )}
       {step.sent ? (
         <>
           <label>Sign-in code
@@ -82,7 +88,7 @@ function VerifyCard({ step, error, info, busy }) {
           </label>
           {error && <p className="lp-error" role="alert">{error}</p>}
           {info && <p className="lp-hint" role="status">{info}</p>}
-          <button className="lp-submit" disabled={busy || !complete}>{busy ? 'Checking…' : 'Verify and sign in'}</button>
+          <button className="lp-submit" disabled={busy || !complete}>{step.sending ? 'Sending…' : busy ? 'Checking…' : 'Verify and sign in'}</button>
           <p className="lp-help" id="code-help">
             Didn't get it? Check your spam folder, or{' '}
             <button type="button" className="lp-link" onClick={resend} disabled={busy || wait > 0}>{wait > 0 ? `send a new code in ${wait}s` : 'send a new code'}</button>.
@@ -92,7 +98,7 @@ function VerifyCard({ step, error, info, busy }) {
         <>
           {error && <p className="lp-error" role="alert">{error}</p>}
           {info && <p className="lp-hint" role="status">{info}</p>}
-          <button type="button" className="lp-submit" disabled={busy} onClick={resend}>{busy ? 'Sending…' : 'Send code'}</button>
+          <button type="button" className="lp-submit" disabled={busy || step.sending} onClick={resend}>{busy || step.sending ? 'Sending…' : 'Send code'}</button>
         </>
       )}
       <p className="lp-help"><button type="button" className="lp-link" onClick={step.onCancel} disabled={busy}>Use a different account</button></p>
