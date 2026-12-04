@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import { formatDate, invoiceAmount } from './format.js'
 import { currencyOf, formatCode, toPhp } from './currency.js'
-import { addressLines } from './address.js'
+import { addressFieldsOf } from './address.js'
 import { longDate, statementItems, termWords, daysBetween, DEFAULT_TERM_DAYS } from './statements.js'
 import { WORDMARK } from './wordmark.js'
 
@@ -38,186 +38,215 @@ function drawPeso(pdf, amount, x, y, align = 'left') {
 const ascii = value => String(value ?? '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?')
 const green = [31, 61, 27]
 
-/* ---------- Billing statement (the company template) ---------- */
+/* ---------- Billing statement (the company template, 2027billingstatement.docx) ---------- */
+
+// Positions below are the template's, in points from the top-left of a US Letter page.
+// The template is set in Verdana; the PDF uses DejaVu Sans, a free font of the same design
+// family (Verdana's license does not allow putting the font file on a public website).
 
 const COMPANY = {
   name: 'EACOMM Corporation',
-  address: ['11th Floor CyberOne Bldg. Eastwood Cyberpark', 'Bagumbayan, Quezon City, Philippines 1110'],
-  contact: 'Tel. (632) 8912 6745 / 7217 0372  Email: admin@eacomm.com',
+  addressAfterFloor: ' Floor CyberOne Bldg. Eastwood Cyberpark',
+  address: 'Bagumbayan, Quezon City, Philippines 1110',
+  phone: 'Tel. (632) 8912 6745 / 7217 0372 Email: ',
+  email: 'admin@eacomm.com',
   tin: 'TIN: 213-609-581-000',
   signatory: ['Maribel Villanueva', 'Administrative Director', 'EACOMM Corporation'],
-  bank: { account: 'EACOMM Corporation', number: '504-7-50450515-0', bank: 'Metrobank - Eastwood City branch', swift: 'MBTCPHMM' },
+  bank: { account: 'EACOMM Corporation', number: '504-7-50450515-0', bank: 'Metrobank – Eastwood City branch', swift: 'MBTCPHMM' },
 }
 
-let logoData
-/** The EACOMM mark as a data URL, loaded once from the site's public folder. */
-async function loadLogo() {
-  if (logoData !== undefined) return logoData
-  try {
-    const response = await fetch(`${import.meta.env?.BASE_URL ?? '/'}eacomm-mark.png`)
-    const blob = await response.blob()
-    logoData = await new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.onerror = reject
-      reader.readAsDataURL(blob)
-    })
-  } catch {
-    logoData = null
-  }
-  return logoData
+const FONT = 'DejaVuSans'
+const FONT_FILES = { normal: 'DejaVuSans.ttf', bold: 'DejaVuSans-Bold.ttf', italic: 'DejaVuSans-Oblique.ttf', bolditalic: 'DejaVuSans-BoldOblique.ttf' }
+
+/** Reads a file from the site's public folder as base64 (fonts) or a data URL (images). */
+async function loadPublic(path, as) {
+  const response = await fetch(`${import.meta.env?.BASE_URL ?? '/'}${path}`)
+  if (!response.ok) throw new Error(`Could not load ${path}`)
+  const blob = await response.blob()
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
+  return as === 'base64' ? String(dataUrl).split(',')[1] : dataUrl
 }
 
-/** Writes runs of [text, style] on one line, left to right; style is 'normal' | 'bold' | 'italic'. */
-function runs(pdf, parts, x, y) {
-  let left = x
-  for (const [value, style = 'normal'] of parts) {
-    pdf.setFont('helvetica', style)
-    pdf.text(ascii(value), left, y)
-    left += pdf.getTextWidth(ascii(value))
-  }
+let statementAssets
+/** The statement's fonts and logo, loaded once per page visit. */
+function loadStatementAssets() {
+  statementAssets ??= Promise.all([
+    Promise.all(Object.entries(FONT_FILES).map(async ([style, file]) => [style, file, await loadPublic(`fonts/${file}`, 'base64')])),
+    loadPublic('statement-logo.png').catch(() => null),
+  ]).catch(error => { statementAssets = undefined; throw error })
+  return statementAssets
 }
 
 /**
- * Builds the billing statement exactly in the order of the company template: letterhead, title,
- * statement number and date, recipient, one row per milestone, total, payment terms, signatory.
- * Cancelled and paid statements carry a stamp so a copy is never mistaken for an open bill.
+ * Writes runs of [text, style] from x, wrapping at maxWidth like a Word paragraph.
+ * Returns the baseline of the last line written.
+ */
+function flow(pdf, parts, x, y, maxWidth, lineHeight) {
+  let cursor = x
+  let baseline = y
+  for (const [value, style = 'normal'] of parts) {
+    pdf.setFont(FONT, style)
+    for (const word of String(value ?? '').split(/(?<= )/)) {
+      const width = pdf.getTextWidth(word)
+      if (cursor > x && cursor + pdf.getTextWidth(word.trimEnd()) > x + maxWidth) { cursor = x; baseline += lineHeight }
+      const shown = cursor === x ? word.trimStart() : word
+      pdf.text(shown, cursor, baseline)
+      cursor += cursor === x ? pdf.getTextWidth(shown) : width
+    }
+  }
+  return baseline
+}
+
+/**
+ * Builds the billing statement to match the company's Word template: letterhead, title,
+ * statement number and date, recipient, one table row per milestone, total, payment terms,
+ * and signatory. Cancelled and paid statements carry a stamp so a copy is never mistaken
+ * for an open bill.
  */
 export async function buildStatementPdf(statement, status = statement.status) {
+  const [fonts, logo] = await loadStatementAssets()
   const pdf = new jsPDF({ unit: 'pt', format: 'letter' })
+  for (const [style, file, data] of fonts) { pdf.addFileToVFS(file, data); pdf.addFont(file, FONT, style) }
+
   const width = pdf.internal.pageSize.getWidth()
-  const left = 43
-  const right = width - 45
-  const tableWidth = right - left
-  const descWidth = tableWidth * 0.676
+  const left = 42.6
+  const right = 566.6
+  const descRight = left + 354.15 // template columns: 7083 and 3396 twips
+  const pad = 5.6
   const currency = currencyOf(statement)
   const items = statementItems(statement)
   const total = invoiceAmount(statement)
   const projectCost = Number(statement.deal_value) || null
   const days = Number.isFinite(statement.payment_days) ? statement.payment_days : (daysBetween(statement.issue_date, statement.due_date) ?? DEFAULT_TERM_DAYS)
   pdf.setProperties({ title: `Billing Statement ${statement.invoice_number ?? ''}`, author: COMPANY.name })
-  pdf.setTextColor(0)
+  pdf.setTextColor(0).setDrawColor(0).setLineWidth(0.5)
 
-  // Letterhead: the logo, as tall as the company block beside it, then the block itself.
-  const logo = await loadLogo()
-  const textLeft = left + 262
-  const nameSize = 20
-  const nameBaseline = 48
-  const details = [...COMPANY.address, COMPANY.contact, COMPANY.tin]
-  const blockTop = nameBaseline - WORDMARK.capHeight / 1000 * nameSize
-  const blockBottom = 62 + (details.length - 1) * 10 + 2
-  // eacomm-mark.png is 300 x 300 with the mark itself at x 9-290, y 51-247; scale it so the
-  // mark (not the empty space around it) spans the block's height, never stretched.
-  const scale = (blockBottom - blockTop) / 196
-  if (logo) pdf.addImage(logo, 'PNG', textLeft - 14 - 290 * scale, blockTop - 51 * scale, 300 * scale, 300 * scale)
-  drawWordmark(pdf, textLeft, nameBaseline, nameSize)
-  pdf.setFont('helvetica', 'normal').setFontSize(8)
-  details.forEach((line, i) => pdf.text(ascii(line), textLeft, 62 + i * 10))
+  // Letterhead: logo, then the company block (Century Gothic name, 8 pt details).
+  if (logo) pdf.addImage(logo, 'PNG', 212.8, 28.95, 84.5, 63.75)
+  const textLeft = 306.4
+  drawWordmark(pdf, textLeft, 41.5, 20)
+  pdf.setFont(FONT, 'normal').setFontSize(8)
+  pdf.text('11', textLeft, 57.7)
+  const eleven = pdf.getTextWidth('11')
+  pdf.setFontSize(5).text('th', textLeft + eleven, 54.7)
+  const th = pdf.getTextWidth('th')
+  pdf.setFontSize(8).text(COMPANY.addressAfterFloor, textLeft + eleven + th, 57.7)
+  pdf.text(COMPANY.address, textLeft, 69.0)
+  pdf.text(COMPANY.phone, textLeft, 80.3)
+  const emailX = textLeft + pdf.getTextWidth(COMPANY.phone)
+  pdf.setTextColor(70, 120, 134).text(COMPANY.email, emailX, 80.3)
+  pdf.setDrawColor(70, 120, 134).setLineWidth(0.4).line(emailX, 81.4, emailX + pdf.getTextWidth(COMPANY.email), 81.4)
+  pdf.setTextColor(0).setDrawColor(0)
+  pdf.text(COMPANY.tin, textLeft, 91.7)
 
-  // Title, statement number, and date issued.
-  let y = 132
-  pdf.setFontSize(22)
-  pdf.text('BILLING STATEMENT', left, y)
-  // One even rule under the title, across the full width of the page content.
-  pdf.setLineWidth(.8).setDrawColor(0).line(left, y + 5, right, y + 5)
+  // Title with one continuous rule, then statement number and date issued.
+  pdf.setFontSize(22).text('BILLING STATEMENT', left, 124.9)
+  pdf.setLineWidth(1.32).line(left, 128.2, right, 128.2)
   pdf.setFontSize(10)
-  y += 20
-  pdf.text(`Statement Number: ${ascii(statement.invoice_number)}`, left, y)
-  y += 13
-  pdf.text(`Date Issued: ${longDate(statement.issue_date)}`, left, y)
+  pdf.text(`Statement Number: ${statement.invoice_number ?? ''}`, left, 143.8)
+  pdf.text(`Date Issued: ${longDate(statement.issue_date)}`, left, 157.9)
 
-  // Recipient: primary contact, position, company, and the four address lines.
-  y += 30
+  // Recipient: contact name, position, and address (street and town, then city and country).
+  const fields = addressFieldsOf(statement)
   const recipient = [
-    [statement.contact_name || statement.client_name || '', 'bold'],
+    [String(statement.contact_name || statement.client_name || '').toUpperCase(), 'bold'],
     [statement.contact_position || '', 'italic'],
-    [statement.contact_name ? statement.client_name : '', 'normal'],
-    ...addressLines(statement).map(line => [line, 'normal']),
+    [[fields.address_street, fields.address_barangay].filter(Boolean).join(', '), 'normal'],
+    [[fields.address_city, fields.address_country].filter(Boolean).join(', '), 'normal'],
   ].filter(([value]) => value)
-  if (!addressLines(statement).length && statement.client_address) recipient.push([statement.client_address, 'normal'])
+  let y = 202.1
   for (const [value, style] of recipient) {
-    pdf.setFont('helvetica', style)
-    for (const line of pdf.splitTextToSize(ascii(value), 300)) { pdf.text(line, left, y); y += 12.5 }
+    pdf.setFont(FONT, style)
+    for (const line of pdf.splitTextToSize(value, 360)) { pdf.text(line, left, y); y += 14.1 }
   }
-  y += 14
-  runs(pdf, [['Please find below our billing statement for '], [statement.deal_title || 'the project', 'bold'], [':']], left, y)
+  y += 14.1
+  flow(pdf, [['Please find below our billing statement for '], [statement.deal_title || 'the project', 'bold'], [':']], left, y, right - left, 14.1)
 
-  // Table: header, one row per milestone, total.
-  y += 10
-  const cellPad = 6
-  pdf.setLineWidth(.5).setDrawColor(0)
-  pdf.setFillColor(217, 217, 217).rect(left, y, tableWidth, 18, 'FD')
-  pdf.line(left + descWidth, y, left + descWidth, y + 18)
-  pdf.setFont('helvetica', 'bold').setFontSize(10)
-  pdf.text('Description', left + descWidth / 2, y + 12.5, { align: 'center' })
-  pdf.text('Amount', left + descWidth + (tableWidth - descWidth) / 2, y + 12.5, { align: 'center' })
-  y += 18
-
+  // Table: grey header, one row per milestone, grey total row. Borders 0.5 pt.
+  const amountCenter = (descRight + right) / 2
+  const header = top => {
+    pdf.setLineWidth(0.5).setFillColor(217, 217, 217)
+    pdf.rect(left, top, right - left, 13.1, 'FD')
+    pdf.line(descRight, top, descRight, top + 13.1)
+    pdf.setFont(FONT, 'bold').setFontSize(10)
+    pdf.text('Description', (left + descRight) / 2, top + 10.6, { align: 'center' })
+    pdf.text('Amount', amountCenter, top + 10.6, { align: 'center' })
+    return top + 13.1
+  }
+  y = header(y + 11.9)
+  const pageBottom = 742
   for (const item of items) {
-    const lines = []
-    lines.push([item.name || 'Milestone payment', 'bold'])
-    for (const line of pdf.splitTextToSize(ascii(item.description || ''), descWidth - cellPad * 2)) if (line) lines.push([line, 'normal'])
+    pdf.setFontSize(10)
+    const lines = [[String(item.name || 'Milestone payment').toUpperCase(), 'bold']]
+    pdf.setFont(FONT, 'normal')
+    for (const line of pdf.splitTextToSize(String(item.description || ''), descRight - left - pad * 2)) if (line.trim()) lines.push([line, 'normal'])
     lines.push(['', 'normal'])
     const share = Number(item.percentage)
-    lines.push([share && projectCost ? `${share}% of Total Project Cost of: ${formatCode(projectCost, currency)}` : 'Milestone payment', 'normal'])
-    const rowHeight = cellPad * 2 + lines.length * 12.5
-    pdf.rect(left, y, tableWidth, rowHeight)
-    pdf.line(left + descWidth, y, left + descWidth, y + rowHeight)
-    pdf.setFontSize(10)
-    lines.forEach(([value, style], i) => { pdf.setFont('helvetica', style); pdf.text(value, left + cellPad, y + cellPad + 9 + i * 12.5) })
-    pdf.setFont('helvetica', 'bold')
-    pdf.text(formatCode(item.amount, currency), left + descWidth + (tableWidth - descWidth) / 2, y + rowHeight - cellPad - 3, { align: 'center' })
+    for (const line of pdf.splitTextToSize(share && projectCost ? `${share}% of Total Project Cost of: ${formatCode(projectCost, currency)}` : 'Milestone payment', descRight - left - pad * 2)) lines.push([line, 'normal'])
+    const rowHeight = 10.8 + (lines.length - 1) * 12.2 + 2.4
+    if (y + rowHeight > pageBottom) { pdf.addPage(); y = header(50) }
+    pdf.setLineWidth(0.5).rect(left, y, right - left, rowHeight)
+    pdf.line(descRight, y, descRight, y + rowHeight)
+    lines.forEach(([value, style], i) => { if (value) pdf.setFont(FONT, style).text(value, left + pad, y + 10.8 + i * 12.2) })
+    pdf.setFont(FONT, 'bold')
+    const amountLines = pdf.splitTextToSize(formatCode(item.amount, currency), right - descRight - pad * 2)
+    const amountTop = y + rowHeight / 2 - ((amountLines.length - 1) * 12.2) / 2 + 3.6
+    amountLines.forEach((line, i) => pdf.text(line, amountCenter, amountTop + i * 12.2, { align: 'center' }))
     y += rowHeight
   }
+  if (y + 12.5 > pageBottom) { pdf.addPage(); y = 50 }
+  pdf.setFillColor(217, 217, 217).rect(left, y, right - left, 12.5, 'FD')
+  pdf.line(descRight, y, descRight, y + 12.5)
+  pdf.setFont(FONT, 'bold').setFontSize(10)
+  pdf.text('Total Amount Due', descRight - pad, y + 10.6, { align: 'right' })
+  pdf.text(formatCode(total, currency), amountCenter, y + 10.6, { align: 'center' })
+  y += 12.5
 
-  pdf.setFillColor(217, 217, 217).rect(left, y, tableWidth, 20, 'FD')
-  pdf.line(left + descWidth, y, left + descWidth, y + 20)
-  pdf.setFont('helvetica', 'bold')
-  pdf.text('Total Amount Due', left + descWidth - cellPad, y + 13.5, { align: 'right' })
-  pdf.text(formatCode(total, currency), left + descWidth + (tableWidth - descWidth) / 2, y + 13.5, { align: 'center' })
-  y += 20 + 14
-
-  // Payment terms and mode of payment, on a light grey panel.
-  const termsTop = y
-  const termsHeight = 112
-  pdf.setFillColor(242, 242, 242).rect(left, termsTop, tableWidth, termsHeight, 'FD')
-  y = termsTop + 16
-  pdf.setFont('helvetica', 'bold').setFontSize(10)
-  pdf.text('Payment Terms & Mode of Payment', left + cellPad, y)
+  // Payment terms and mode of payment, in a light grey box.
+  const boxHeight = 118.8
+  let boxTop = y + 12.5
+  if (boxTop + boxHeight > pageBottom) { pdf.addPage(); boxTop = 50 }
+  pdf.setFillColor(242, 242, 242).setLineWidth(0.5).rect(left, boxTop, right - left, boxHeight, 'FD')
+  pdf.setFont(FONT, 'bold').setFontSize(10).text('Payment Terms & Mode of Payment', left + pad, boxTop + 11.0)
   pdf.setFontSize(8)
-  y += 16
-  runs(pdf, [['Please settle the total amount payable within '], [termWords(days), 'bold'], [' from the date of this billing statement via either of the following options:']], left + cellPad, y)
-  y += 18
-  const bullet = (parts, at) => { pdf.setFont('helvetica', 'normal').text('-', left + 16, at); runs(pdf, parts, left + 26, at) }
-  bullet([['Check Payment:', 'bold'], [' Please issue a check in the amount stated above payable to '], [COMPANY.name, 'bold'], ['.']], y)
-  y += 18
-  bullet([['Bank Transfer:', 'bold']], y)
-  y += 11
-  runs(pdf, [['Account Name: '], [COMPANY.bank.account, 'bold'], ['  |  Account Number: '], [COMPANY.bank.number, 'bold']], left + 26, y)
-  y += 11
-  runs(pdf, [['Bank: '], [COMPANY.bank.bank, 'bold'], ['  |  Swift Code: '], [COMPANY.bank.swift, 'bold']], left + 26, y)
+  let line = flow(pdf, [['Please settle the total amount payable within '], [termWords(days), 'bold'], [' from the date of this billing statement via either of the following options:']], left + pad, boxTop + 30.9, right - left - pad * 2 - 30, 11.4)
+  const bullet = (parts, at) => { pdf.setFont(FONT, 'normal').setFontSize(10).text('•', 66.3, at); pdf.setFontSize(8); flow(pdf, parts, 84.3, at, right - 84.3 - pad, 11.3) }
+  line += 21.2
+  bullet([['Check Payment:', 'bold'], [' Please issue a check in the amount stated above payable to '], [COMPANY.name, 'bold'], ['.']], line)
+  line += 21.3
+  bullet([['Bank Transfer:', 'bold']], line)
+  flow(pdf, [['Account Name: '], [COMPANY.bank.account, 'bold'], ['  |  Account Number: '], [COMPANY.bank.number, 'bold']], 84.3, line + 11.2, right - 84.3, 11.3)
+  flow(pdf, [['Bank: '], [COMPANY.bank.bank, 'bold'], ['  |  Swift Code: '], [COMPANY.bank.swift, 'bold']], 84.3, line + 22.7, right - 84.3, 11.3)
 
-  // Signatory.
-  y = termsTop + termsHeight + 70
+  // Signatory: at the template's place near the foot of a one-page statement; on a longer
+  // statement, just below the payment box.
+  let signTop = pdf.getNumberOfPages() === 1 ? Math.max(672.0, boxTop + boxHeight + 50) : boxTop + boxHeight + 50
+  if (signTop + 30 > 760) { pdf.addPage(); signTop = 80 }
   pdf.setFontSize(10)
-  runs(pdf, [[COMPANY.signatory[0], 'bold']], left, y)
-  runs(pdf, [[COMPANY.signatory[1], 'italic']], left, y + 12.5)
-  runs(pdf, [[COMPANY.signatory[2]]], left, y + 25)
+  pdf.setFont(FONT, 'bold').text(COMPANY.signatory[0], left, signTop)
+  pdf.setFont(FONT, 'italic').text(COMPANY.signatory[1], left, signTop + 14.0)
+  pdf.setFont(FONT, 'normal').text(COMPANY.signatory[2], left, signTop + 28.2)
 
   // A clear stamp on copies that are no longer open bills.
   if (status === 'Cancelled' || status === 'Paid') {
     const stamp = status === 'Cancelled' ? 'CANCELLED' : 'PAID'
     const color = status === 'Cancelled' ? [190, 30, 30] : [40, 110, 40]
+    pdf.setPage(1)
     pdf.saveGraphicsState()
     pdf.setGState(new pdf.GState({ opacity: 0.18 }))
-    pdf.setTextColor(...color).setFont('helvetica', 'bold').setFontSize(96)
+    pdf.setTextColor(...color).setFont(FONT, 'bold').setFontSize(96)
     pdf.text(stamp, width / 2, 470, { align: 'center', angle: 25 })
     pdf.restoreGraphicsState()
-    pdf.setTextColor(...color).setFontSize(9).setFont('helvetica', 'bold')
+    pdf.setTextColor(...color).setFontSize(9).setFont(FONT, 'bold')
     const note = status === 'Paid'
-      ? `PAID${statement.payment_reference ? ` - reference ${statement.payment_reference}` : ''}`
-      : 'CANCELLED - this billing statement is void and should not be paid.'
-    pdf.text(ascii(note), right, 150, { align: 'right' })
+      ? `PAID${statement.payment_reference ? ` – reference ${statement.payment_reference}` : ''}`
+      : 'CANCELLED – this billing statement is void and should not be paid.'
+    pdf.text(note, right, 150, { align: 'right' })
     pdf.setTextColor(0)
   }
   return pdf
