@@ -1,6 +1,6 @@
 import { Fragment,useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
-import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
-import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Ban, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,UserCog,Menu as MenuIcon } from 'lucide-react'
+import { DndContext, DragOverlay, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
+import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Ban, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,UserCog,GripVertical,LayoutGrid,Rows3,Menu as MenuIcon } from 'lucide-react'
 import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import GlobalSearch from './GlobalSearch.jsx'
@@ -110,6 +110,59 @@ function StageColumn({ stage, deals, today, onEdit, onOpen, onMove, active }) {
    {deals.map(deal => <DraggableDeal key={deal.id} deal={deal} today={today} onEdit={onEdit} onOpen={onOpen} onMove={onMove} />)}
    {!deals.length && <div className="drop-hint">Drop deal here</div>}
   </section>
+ )
+}
+
+function SheetDealRow({ deal, today, onEdit, onOpen, onMove }) {
+ const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: deal.id })
+ const owner = accountLabel(deal.assignee_name) || 'Unassigned'
+ const probability = Math.min(100, Math.max(0, Number(deal.probability) || 0))
+ return (
+  <tr ref={setNodeRef} className="sheet-deal" data-dragging={isDragging || undefined} onClick={() => onOpen(deal)}>
+   <td data-label="Deal" className="sheet-deal-name">
+    <button type="button" className="sheet-grip" aria-label={`Drag ${deal.title} to another stage`} {...listeners} {...attributes} onClick={e => e.stopPropagation()}><GripVertical size={15} aria-hidden="true" /></button>
+    <span><b>{deal.title}</b><small>{deal.client_name || 'No client linked'}</small></span>
+   </td>
+   <td data-label="Value" className="num"><Money value={deal.value} record={deal} /></td>
+   <td data-label="Probability"><span className="sheet-probability"><span className="deal-probability-track"><span style={{ width: `${probability}%` }} /></span>{probability}%</span></td>
+   <td data-label="Owner"><span className="deal-owner"><InitialsBadge name={owner} size={20} round />{owner}</span></td>
+   <td data-label="Close date">
+    {OPEN_STAGES.includes(deal.stage) && deal.expected_close
+     ? <DueChip value={deal.expected_close} today={today} label="Closes" lateLabel="past close date" />
+     : <small>{deal.expected_close ? date(deal.expected_close) : 'No close date'}</small>}
+   </td>
+   <td data-label="Actions" className="row-actions" onClick={e => e.stopPropagation()}>
+    <button type="button" className="icon-btn" aria-label={`Edit ${deal.title}`} title="Edit" onClick={() => onEdit(deal)}><Pencil size={14} /></button>
+    <select className="deal-move" aria-label={`Move ${deal.title} to another stage`} value="" onChange={e => e.target.value && onMove(deal.id, e.target.value)}>
+     <option value="">Move to…</option>
+     {stages.filter(s => s !== deal.stage).map(s => <option key={s} value={s}>{s}</option>)}
+    </select>
+   </td>
+  </tr>
+ )
+}
+
+function SheetStage({ stage, deals, today, onEdit, onOpen, onMove }) {
+ const { setNodeRef, isOver } = useDroppable({ id: stage })
+ const { rate } = useRate()
+ const total = deals.reduce((sum, deal) => sum + toPhp(deal.value, currencyOf(deal), rate), 0)
+ return (
+  <tbody ref={setNodeRef} className="sheet-stage" data-stage={stage} data-over={isOver || undefined}>
+   <tr className="sheet-stage-row"><th colSpan={6} scope="rowgroup"><span className="sheet-stage-name"><i aria-hidden="true" />{stage}<span className="sheet-count">{deals.length}</span></span><small>{money(total)}</small></th></tr>
+   {deals.map(deal => <SheetDealRow key={deal.id} deal={deal} today={today} onEdit={onEdit} onOpen={onOpen} onMove={onMove} />)}
+   {!deals.length && <tr className="sheet-empty"><td colSpan={6}>Drop a deal here</td></tr>}
+  </tbody>
+ )
+}
+
+function PipelineSheet({ deals, today, onEdit, onOpen, onMove }) {
+ return (
+  <div className="table-wrap pipeline-sheet">
+   <table>
+    <thead><tr><th>Deal</th><th className="num">Value</th><th>Probability</th><th>Owner</th><th>Close date</th><th><span className="sr-only">Actions</span></th></tr></thead>
+    {stages.map(stage => <SheetStage key={stage} stage={stage} deals={deals.filter(d => d.stage === stage)} today={today} onEdit={onEdit} onOpen={onOpen} onMove={onMove} />)}
+   </table>
+  </div>
  )
 }
 
@@ -249,6 +302,12 @@ export default function Dashboard({profile,onLogout}){
  const rateInfo = useUsdRate()
  const rate = rateInfo.rate
  const [boardStage, setBoardStage] = useState('Lead')
+ const [pipelineView, setPipelineView] = useState(() => { try { return window.localStorage.getItem('eacomm-crm:pipeline-view') || 'board' } catch { return 'board' } })
+ const [draggingDealId, setDraggingDealId] = useState(null)
+ function choosePipelineView(view) {
+  setPipelineView(view)
+  try { window.localStorage.setItem('eacomm-crm:pipeline-view', view) } catch { /* storage unavailable */ }
+ }
  // A short drag distance lets a plain click open the deal instead of starting a drag.
  const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
  const [confirmAsk, setConfirmAsk] = useState(null)
@@ -775,7 +834,7 @@ export default function Dashboard({profile,onLogout}){
  {page==='Clients & Contacts'&&<><PageHeader title="Clients & Contacts" sub="Company records and the people you work with." figures={clientFigures} action={()=>{setEditing(null);setModal('client')}} actionLabel="Add client"/><div className="toolbar"><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients, contacts, email, address…" value={search} onChange={e=>{setSearch(e.target.value);clientPager.setPage(0)}}/></div>{archivedToggle('clients',visibleClients.length-activeClients.length,()=>clientPager.setPage(0))}{industries.length>0&&<div className="invoice-status-filter"><span>Industry</span><DashboardDropdown label={industryFilter==='All'?'All industries':industryFilter} accessibleLabel={`Filter clients by industry, ${industryFilter==='All'?'all industries':industryFilter}`} options={['All',...industries].map(value=>({label:value==='All'?'All industries':value,checked:value===industryFilter,select:()=>{setIndustryFilter(value);clientPager.setPage(0)}}))}/></div>}</div><div className="table-wrap"><table><thead><tr><SortTh sort={clientSort} column="company">Company</SortTh><SortTh sort={clientSort} column="industry">Industry</SortTh><SortTh sort={clientSort} column="contact">Primary contact</SortTh><th>Email / Phone</th><SortTh sort={clientSort} column="contacts">Contacts</SortTh><SortTh sort={clientSort} column="billed">Total billed</SortTh><th>Status</th><th>Actions</th></tr></thead><tbody>{sourceStates.clients!=='ready'?<SkeletonRows rows={4} columns={8}/>:clientPager.items.map(c=><ClientRow key={c.id} client={c} columns={8} formatMoney={money} canArchive={admin} status={<StatusPill value={c.archived?'Archived':'Active'}/>} onOpen={()=>setClientDrawerId(c.id)} onEdit={()=>{setEditing(c);setModal('client')}} onArchive={()=>archiveClient(c)} onRestore={()=>restoreClient(c)}/>)}</tbody></table><Pager pager={clientPager} label="clients"/>{sourceStates.clients==='ready'&&!activeFilteredClients.length&&(search||industryFilter!=='All'
  ?<EmptyState icon={Search} title="No clients match" text={search?`Nothing matches “${search}”${industryFilter!=='All'?` in ${industryFilter}`:''}. Try a company name, contact, or email.`:`No active clients in ${industryFilter}.`}/>
  :<EmptyState icon={Users} title="No clients yet" text="Add your first client to start tracking contacts, deals, and billing." actionLabel="Add client" onAction={()=>{setEditing(null);setModal('client')}}/>)}</div></>}
- {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div><DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}><div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>)}</div></DndContext><p className="hint">Click a deal to see its billing, notes, and next step. Drag a card to another column to change its stage. Column totals are in PHP.</p>{admin&&archivedDeals.length>0&&<div className="toolbar">{archivedToggle('deals',archivedDeals.length)}</div>}{showArchived.deals&&archivedDeals.length>0&&<section className="panel"><header><div><b>Archived deals</b><small>Hidden from the pipeline, milestones, and reports. Restore one to bring it back.</small></div></header><div className="table-scroll"><table><thead><tr><th>Deal</th><th>Client</th><th>Stage</th><th>Value</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{archivedDeals.map(d=><tr key={d.id} data-inactive><td data-label="Deal"><b>{d.title}</b></td><td data-label="Client">{d.client_name}</td><td data-label="Stage">{d.stage}</td><td data-label="Value"><Money value={d.value} record={d}/></td><td data-label="Actions" className="row-actions"><button type="button" className="small-action" onClick={()=>restoreRecord('deals',d,d.title||'Deal')}><ArchiveRestore size={14} aria-hidden="true"/> Restore</button></td></tr>)}</tbody></table></div></section>}{usdInUse&&<p className="hint">{rateNote}</p>}</>}
+ {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="pipeline-view-switch" role="group" aria-label="Pipeline layout"><button type="button" aria-pressed={pipelineView==='board'} onClick={()=>choosePipelineView('board')}><LayoutGrid size={15} aria-hidden="true"/> Board</button><button type="button" aria-pressed={pipelineView==='sheet'} onClick={()=>choosePipelineView('sheet')}><Rows3 size={15} aria-hidden="true"/> Sheet</button></div>{pipelineView==='board'&&<div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div>}<DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={({active})=>setDraggingDealId(active.id)} onDragCancel={()=>setDraggingDealId(null)} onDragEnd={({active,over})=>{setDraggingDealId(null);if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}>{pipelineView==='board'?<div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>)}</div>:<PipelineSheet deals={visibleDeals} today={today} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>}{pipelineView==='sheet'&&<DragOverlay dropAnimation={null}>{draggingDealId&&(()=>{const d=visibleDeals.find(x=>x.id===draggingDealId);return d&&<div className="sheet-drag-chip"><GripVertical size={14} aria-hidden="true"/><b>{d.title}</b><Money value={d.value} record={d}/></div>})()}</DragOverlay>}</DndContext><p className="hint">{pipelineView==='sheet'?'Click a deal to see its billing, notes, and next step. Drag a deal by its handle onto another stage to move it. Stage totals are in PHP.':'Click a deal to see its billing, notes, and next step. Drag a card to another column to change its stage. Column totals are in PHP.'}</p>{admin&&archivedDeals.length>0&&<div className="toolbar">{archivedToggle('deals',archivedDeals.length)}</div>}{showArchived.deals&&archivedDeals.length>0&&<section className="panel"><header><div><b>Archived deals</b><small>Hidden from the pipeline, milestones, and reports. Restore one to bring it back.</small></div></header><div className="table-scroll"><table><thead><tr><th>Deal</th><th>Client</th><th>Stage</th><th>Value</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{archivedDeals.map(d=><tr key={d.id} data-inactive><td data-label="Deal"><b>{d.title}</b></td><td data-label="Client">{d.client_name}</td><td data-label="Stage">{d.stage}</td><td data-label="Value"><Money value={d.value} record={d}/></td><td data-label="Actions" className="row-actions"><button type="button" className="small-action" onClick={()=>restoreRecord('deals',d,d.title||'Deal')}><ArchiveRestore size={14} aria-hidden="true"/> Restore</button></td></tr>)}</tbody></table></div></section>}{usdInUse&&<p className="hint">{rateNote}</p>}</>}
  {page==='Milestones'&&<><PageHeader title="Milestones" sub="Milestone payments for closed-won deals, from pending to paid. Target dates are tentative; each billing statement sets its own due date." action={()=>openBillingModal('milestone')} actionLabel="Create milestone payments"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to bill" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Billed" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{companyGroups.length>0&&<div className="toolbar milestone-toolbar"><button type="button" className="outline" onClick={()=>setOpenCompanies(allCompaniesOpen?new Set():new Set(companyGroups.map(group=>group.key)))}>{allCompaniesOpen?'Collapse all':'Expand all'}</button>{admin&&archivedMilestones.length>0&&archivedToggle('milestones',archivedMilestones.length,()=>milestonePager.setPage(0))}</div>}<div className="table-wrap"><table><thead><tr><SortTh sort={milestoneSort} column="name">Milestone</SortTh><SortTh sort={milestoneSort} column="share">Share</SortTh><SortTh sort={milestoneSort} column="amount">Amount</SortTh><SortTh sort={milestoneSort} column="due">Target date</SortTh><SortTh sort={milestoneSort} column="status">Status</SortTh>{admin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{milestonePager.items.map(group=>{const open=openCompanies.has(group.key);return <Fragment key={group.key}><tr className="company-row" data-open={open||undefined}><th colSpan={admin?6:5} scope="rowgroup"><button type="button" className="company-toggle" aria-expanded={open} onClick={()=>toggleCompany(group.key)}><ChevronDown size={16} aria-hidden="true"/><b>{group.name}</b></button><span className="company-meta">{group.deals.length} {group.deals.length===1?'deal':'deals'} · {group.count} {group.count===1?'milestone':'milestones'} · {group.paid} paid{group.ready>0&&<span className="company-ready">{group.ready} ready to bill</span>}</span></th></tr>{open&&group.deals.map(deal=>{const m=deal.milestones[0];const info=deal.info;return <Fragment key={deal.key}><tr className="project-row"><th colSpan={admin?6:5} scope="colgroup"><span className="project-name"><b>{m.deal_title||'Untitled project'}</b></span><span className="project-progress" title={`${pct(info.paid)} paid · ${pct(info.billed)} billed · ${pct(info.open)} scheduled · ${pct(info.unscheduled)} not scheduled yet`}><span className="mini-bar" role="img" aria-label={`${pct(info.paid)} of the deal paid, ${pct(info.billed)} billed, ${pct(info.open)} scheduled, ${pct(info.unscheduled)} not scheduled yet`}>{[['paid',info.paid],['billed',info.billed],['open',info.open]].map(([part,value])=>value>0&&<i key={part} data-part={part} style={{width:`${value}%`}}/>)}</span><b>{pct(info.paid)} paid</b>{info.billed>0&&<small>{pct(info.billed)} billed</small>}</span></th></tr>{deal.milestones.map(m=><Fragment key={m.id}><tr><td data-label="Milestone" data-inactive={m.archived||undefined}><b>{m.name}</b>{m.description&&<small>{m.description}</small>}</td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num"><Money value={m.amount} record={m}/></td><td data-label="Target date">{date(m.due_date)}<small>Tentative</small></td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{m.archived?<StatusPill value="Archived"/>:editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
    ? <select className="status-select" data-tone={m.status==='Ready to Invoice'?'positive':'neutral'} aria-label={`Status for ${m.name}`} value={m.status} disabled={billingBusy} onChange={event=>changeMilestone(m,event.target.value)}>
       {editableMilestoneStatuses.map(status => <option key={status} value={status}>{milestoneLabel(status)}</option>)}
