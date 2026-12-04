@@ -1298,3 +1298,18 @@ body { margin: 0; min-width: 320px; }
   .app-shell .stat { padding: 9px 11px; column-gap: 8px; }
   .app-shell .stat .stat-top i { width: 26px; height: 26px; }
 }
+
+/* Smaller buttons and filters across the app. */
+.app-shell :is(.primary, .outline) { min-height: 32px; padding: 5px 12px; gap: 6px; font-size: 13px; border-radius: 8px; }
+.app-shell :is(.primary, .outline) svg { width: 15px; height: 15px; }
+.app-shell .primary { box-shadow: 0 4px 10px -6px #1f3d1b99; }
+.app-shell .small-action { padding: 4px 9px; font-size: 12.5px; }
+.app-shell .dashboard-dropdown-trigger { min-height: 32px; min-inline-size: 0; padding-inline: 10px; }
+.app-shell .dashboard-dropdown-options button { min-height: 32px; font-size: 13px; }
+.app-shell .invoice-status-filter > span { font-size: 13px; }
+.app-shell .search { height: 34px; }
+.app-shell .search input { font-size: 13px; }
+.app-shell .archived-toggle { font-size: 12.5px; }
+.app-shell .pipeline-view-switch button { padding: 4px 10px; font-size: 12.5px; }
+.app-shell .pager .outline { min-height: 28px; padding: 3px 10px; }
+.app-shell .page-header-main .primary { min-height: 32px; padding: 5px 12px; }
