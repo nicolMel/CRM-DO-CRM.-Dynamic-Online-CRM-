@@ -43,70 +43,7 @@ const GoogleMark = () => (
   </svg>
 )
 
-/* Second sign-in step: the 6-digit code emailed to the account. */
-function VerifyCard({ step, error, info, busy }) {
-  const [code, setCode] = useState('')
-  const [wait, setWait] = useState(30)
-  useEffect(() => {
-    if (wait <= 0) return
-    const timer = setTimeout(() => setWait(seconds => seconds - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [wait])
-  const complete = code.length === 6
-  function change(value) {
-    const digits = value.replace(/\D/g, '').slice(0, 6)
-    setCode(digits)
-    // Pasting or typing the last digit submits straight away.
-    if (digits.length === 6 && !busy) step.onConfirm(digits)
-  }
-  function resend() {
-    setWait(30)
-    setCode('')
-    step.onResend()
-  }
-  return (
-    <form className="lp-card lp-card-fit" aria-labelledby="verify-title" onSubmit={event => { event.preventDefault(); if (complete) step.onConfirm(code) }}>
-      <p className="lp-eyebrow">Step 2 of 2</p>
-      <h2 id="verify-title">Enter your code</h2>
-      <p className="lp-sub">
-        {step.sent ? 'We emailed a 6-digit code to ' : 'Get a 6-digit code sent to '}<b>{step.email}</b>.
-        {step.sent && ' It expires in 10 minutes.'}
-      </p>
-      {step.sending && (
-        <p className="lp-sending" role="status">
-          <span className="lp-spinner" aria-hidden="true" />
-          <span><b>Sending your code…</b> The first one can take up to a minute while the code service wakes up.</span>
-        </p>
-      )}
-      {step.sent ? (
-        <>
-          <label>Sign-in code
-            <span className="lp-field">
-              <input className="lp-code" value={code} onChange={event => change(event.target.value)} inputMode="numeric" autoComplete="one-time-code"
-                pattern="[0-9]{6}" maxLength={7} placeholder="000000" autoFocus aria-describedby="code-help" disabled={busy} />
-            </span>
-          </label>
-          {error && <p className="lp-error" role="alert">{error}</p>}
-          {info && <p className="lp-hint" role="status">{info}</p>}
-          <button className="lp-submit" disabled={busy || !complete}>{step.sending ? 'Sending…' : busy ? 'Checking…' : 'Verify and sign in'}</button>
-          <p className="lp-help" id="code-help">
-            Didn't get it? Check your spam folder, or{' '}
-            <button type="button" className="lp-link" onClick={resend} disabled={busy || wait > 0}>{wait > 0 ? `send a new code in ${wait}s` : 'send a new code'}</button>.
-          </p>
-        </>
-      ) : (
-        <>
-          {error && <p className="lp-error" role="alert">{error}</p>}
-          {info && <p className="lp-hint" role="status">{info}</p>}
-          <button type="button" className="lp-submit" disabled={busy || step.sending} onClick={resend}>{busy || step.sending ? 'Sending…' : 'Send code'}</button>
-        </>
-      )}
-      <p className="lp-help"><button type="button" className="lp-link" onClick={step.onCancel} disabled={busy}>Use a different account</button></p>
-    </form>
-  )
-}
-
-export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot, onGoogle, verifyStep }) {
+export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot, onGoogle }) {
   const root = useRef(null)
   const [mod, setMod] = useState(0)
   const [show, setShow] = useState(false)
@@ -153,7 +90,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
           </div>
         </section>
 
-        {verifyStep ? <VerifyCard step={verifyStep} error={error} info={info} busy={busy} /> : <form className="lp-card" onSubmit={onSubmit}>
+        <form className="lp-card" onSubmit={onSubmit}>
           <p className="lp-eyebrow">Team workspace</p>
           <h2>Welcome back</h2>
           <p className="lp-sub">Sign in with your EACOMM team account.</p>
@@ -183,7 +120,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
             </>
           )}
           <p className="lp-help">Need access? Contact your CRM administrator.</p>
-        </form>}
+        </form>
       </main>
 
       <footer className="lp-foot">

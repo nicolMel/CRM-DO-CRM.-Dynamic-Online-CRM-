@@ -21,10 +21,9 @@ To work without touching live data, run the app against the Firebase Local Emula
 
 1. `npm.cmd run emulators` starts the Auth and Firestore emulators. Leave it running; the Emulator UI link it prints shows the data.
 2. In a second terminal, `npm.cmd run seed:local` adds sample clients and deals plus two test accounts: `admin@eacomm.test` (administrator) and `rep@eacomm.test` (sales representative), both with the password `test-password-123`. Emulator data is cleared when the emulators stop, so seed again after each start.
-3. `npm.cmd run code-server:local` (third terminal) runs the sign-in code server against the emulators and prints each code. Install its packages once with `npm.cmd install --prefix server`.
-4. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts, then type the code printed by the code server.
+3. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts.
 
-`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, the end-to-end billing test in `tests/lifecycle.test.mjs`, and the sign-in code tests in `tests/code-server.test.mjs`, and shuts them down. The rules tests sign in as an administrator, two sales representatives, an inactive account, an invited person, and a signed-out visitor, and check who can read and change clients, contacts, deals and their notes, milestones, billing statements, invites, and the statement counter. The lifecycle test runs the app's own service code through client → USD deal → milestone payments → billing statement → cancel → reissue → paid. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
+`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, and the end-to-end billing test in `tests/lifecycle.test.mjs`, and shuts them down. The rules tests sign in as an administrator, two sales representatives, an inactive account, an invited person, and a signed-out visitor, and check who can read and change clients, contacts, deals and their notes, milestones, billing statements, invites, and the statement counter. The lifecycle test runs the app's own service code through client → USD deal → milestone payments → billing statement → cancel → reissue → paid. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
 
 ## Automatic checks and deploys
 
@@ -47,7 +46,6 @@ Without the secret, pull request checks still run; only the deploy fails, with a
 2. In **Firebase console → Authentication → Sign-in method**, turn on:
    - **Email/Password**.
    - **Google**, choosing a support email.
-   The second sign-in step (the emailed code) needs the sign-in code server; see below.
 3. In **Authentication → Settings → Authorized domains**, make sure every address the app is opened from is listed (`crm-eacomm.web.app` and `crm-eacomm.firebaseapp.com` are there by default; add preview-channel or custom domains). Google sign-in only works on listed domains.
 4. The first administrator is created by hand: an account in Firebase Authentication plus a Firestore `users/{AUTH_UID}` document with `full_name`, `email`, `role: "admin"`, and `is_active: true`. After that, administrators add everyone else on the **Team** page.
 5. Apply `firestore.rules` and `firestore.indexes.json` before working with real data (`firebase deploy --only firestore`, or merge to `main` and let CI deploy them).
@@ -57,35 +55,10 @@ The Firestore collections are `users`, `invites`, `clients`, `deals` (with an `a
 
 ## Signing in
 
-- **Step 1:** email and password, or **Sign in with Google**.
-- **Step 2:** a 6-digit code is emailed to the account's address. It works once, expires in 10 minutes, and allows 5 wrong tries; **send a new code** is available after 30 seconds. Each new sign-in needs a new code; reloading the page does not.
-- The code is created, emailed, and checked by the **sign-in code server** (`server/`, hosted on Render), never in the browser. A correct code adds a claim to that sign-in session, and the database rules refuse all CRM data until it is there, so skipping the screen gets nobody in. The server stores only a keyed hash of each code (`email_codes/{uid}`, which browsers cannot read).
-- **Local mode:** run `npm.cmd run code-server:local` in a third terminal (after the emulators). Codes are printed in that terminal instead of being emailed.
-
-## Sign-in code server (Render + Gmail API)
-
-One-time setup, done by whoever manages the project. Render's free plan blocks outgoing SMTP, so the server sends through the **Gmail API** over HTTPS; the codes still come from the CRM's Gmail.
-
-1. **A Gmail account to send codes.** Use one made for the CRM.
-2. **A Google Cloud OAuth client** (console.cloud.google.com, signed in as that Gmail):
-   - Create a project (any name), then **APIs & Services → Library → Gmail API → Enable**.
-   - **OAuth consent screen** (Google Auth Platform): User type **External**, app name "EACOMM CRM", your email as support and developer contact. Under **Audience**, click **Publish app** so it is **In production**. (Left in *Testing*, the token stops working after 7 days.) Google shows an "unverified app" warning when you sign in; that is expected for your own account.
-   - **Credentials → Create credentials → OAuth client ID → Desktop app**. Keep the client ID and secret.
-3. **The refresh token.** On your own computer, in the `server` folder: `npm.cmd install`, then `npm.cmd run gmail-token`. Paste the client ID and secret, sign in with the CRM's Gmail, click **Advanced → Go to EACOMM CRM (unsafe) → Continue**, and copy the token the terminal prints.
-4. **A Firebase service account key.** Firebase console → Project settings → Service accounts → **Generate new private key**. Keep the JSON file for step 5, and delete it afterwards. Never commit it.
-5. **Render.** Sign up at render.com with GitHub, then **New → Blueprint** and pick this repository. Render reads `render.yaml` and creates a free web service named `eacomm-crm-code`. Fill in:
-   - `FIREBASE_SERVICE_ACCOUNT`: the whole contents of the JSON file
-   - `GMAIL_USER`: the CRM's Gmail address
-   - `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`: from step 2
-   - `GMAIL_REFRESH_TOKEN`: from step 3
-   - `CODE_SECRET` is generated by Render; `ALLOWED_ORIGINS` already lists the live site. Add any other address the app is opened from (a preview channel or custom domain), comma-separated.
-6. **Check the address.** Render shows the service URL (normally `https://eacomm-crm-code.onrender.com`). If it is different, put it in `.env.production` (`VITE_CODE_SERVER_URL`) and push. Opening `<that URL>/health` should show `{"ok":true}`.
-
-Notes:
-- The free plan sleeps after 15 minutes without use; the first sign-in after that can wait 30–60 seconds. The sign-in page wakes the server as soon as it opens, so it is usually awake by the time the password is typed.
-- If no email arrives, open the service's **Logs** in Render. "Google refused the Gmail sign-in (invalid_grant)" means the refresh token was revoked or expired: run `npm.cmd run gmail-token` again and replace it. "Gmail answered 403" usually means the Gmail API is not enabled in the project.
-- On a host that allows SMTP, `GMAIL_USER` and `GMAIL_APP_PASSWORD` (a Gmail app password) can be used instead of the OAuth settings.
-- Gmail allows about 500 emails a day, plenty for this team. Ask people to check their spam folder the first time.
+- Sign in with **Google**, or with email and password.
+- Only people an administrator added on the **Team** page get in. Anyone else who signs in sees no CRM data: the database rules refuse every read and write unless the account has an active profile.
+- Turning someone's access off, or removing them, signs them out and blocks them at the database at once.
+- Ask everyone to turn on **2-Step Verification** in their Google account. Google then asks for the second step itself, so the CRM does not need its own emailed code.
 
 ## Team and roles
 
