@@ -663,6 +663,8 @@ export default function Dashboard({profile,onLogout}){
   try { window.localStorage.setItem('eacomm-crm:sidebar', next ? 'collapsed' : 'expanded') } catch { /* storage unavailable */ }
  }
  async function signOut() {
+  const confirmed = await askConfirm({ title: 'Are you sure you want to sign out?', body: 'You will need to sign in again to use the CRM.', confirmLabel: 'Sign out', cancelLabel: 'Stay signed in' })
+  if (!confirmed) return
   setSigningOut(true)
   try {
    await onLogout()
