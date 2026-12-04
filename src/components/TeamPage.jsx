@@ -121,7 +121,7 @@ export default function TeamPage({ users, profile, formatDate, notify, askConfir
 
       {adding && (
         <section className="panel team-add">
-          <header><div><b>Add a user</b><small>They sign in with Google using this address, then enter the code emailed to it.</small></div></header>
+          <header><div><b>Add a user</b><small>They sign in with Google using this address.</small></div></header>
           <form className="team-form" onSubmit={submit}>
             <label className="field"><span>Full name</span><input name="full_name" required autoComplete="off" /></label>
             <label className="field"><span>Gmail address</span><input name="email" type="email" required autoComplete="off" placeholder="name@gmail.com" /></label>

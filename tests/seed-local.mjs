@@ -29,5 +29,4 @@ await seed('deals/support', { title: 'Support Retainer', client_id: 'test-compan
 console.log(`Seeded the local emulators. Sign in at the dev:local URL with:
   admin@eacomm.test  (administrator)
   rep@eacomm.test    (sales representative)
-  password for both: ${PASSWORD}
-After the password, type the 6-digit code printed by "npm run code-server:local".`)
+  password for both: ${PASSWORD}`)

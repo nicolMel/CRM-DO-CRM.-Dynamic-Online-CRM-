@@ -70,7 +70,7 @@ export default function MilestoneScheduleForm({ deals, milestonesFor, formatDate
           <div className="schedule-table" role="table" aria-label="Payment schedule">
             <div className="schedule-head" role="row">
               <span role="columnheader">Milestone</span><span role="columnheader">Share</span><span role="columnheader">Amount</span>
-              <span role="columnheader">Due date</span><span role="columnheader">Status</span><span role="columnheader"><span className="sr-only">Remove</span></span>
+              <span role="columnheader">Target date</span><span role="columnheader">Status</span><span role="columnheader"><span className="sr-only">Remove</span></span>
             </div>
 
             {existing.map(m => (
@@ -92,7 +92,7 @@ export default function MilestoneScheduleForm({ deals, milestonesFor, formatDate
                 </span>
                 <span role="cell" className="pct-input"><input aria-label={`Milestone ${i + 1} percentage`} type="number" min="0.01" max="100" step="0.01" inputMode="decimal" value={row.percentage} onChange={e => update(row.key, 'percentage', e.target.value)} aria-invalid={showProblems && !(Number(row.percentage) > 0)} /><i aria-hidden="true">%</i></span>
                 <span role="cell" className="num">{formatMoney(amounts[i] ?? 0)}</span>
-                <span role="cell"><input aria-label={`Milestone ${i + 1} due date`} type="date" value={row.due_date} onChange={e => update(row.key, 'due_date', e.target.value)} aria-invalid={showProblems && !row.due_date} /></span>
+                <span role="cell"><input aria-label={`Milestone ${i + 1} target date (tentative)`} type="date" value={row.due_date} onChange={e => update(row.key, 'due_date', e.target.value)} aria-invalid={showProblems && !row.due_date} /></span>
                 <span role="cell">
                   <select aria-label={`Milestone ${i + 1} status`} value={row.status} onChange={e => update(row.key, 'status', e.target.value)}>
                     <option value="Pending">Pending</option><option value="Ready to Invoice">Ready to bill</option>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X, Pencil, ArrowRight, Check, FileDown, Trophy, CircleSlash, MessageSquare, ArrowRightLeft, Send } from 'lucide-react'
+import { X, Pencil, Archive, ArrowRight, Check, FileDown, Trophy, CircleSlash, MessageSquare, ArrowRightLeft, Send } from 'lucide-react'
 import { InitialsBadge, DueChip, Money, StatusPill } from './ui.jsx'
 import { invoiceAmount } from '../lib/format.js'
 import { isOpenStatement, milestoneLabel } from '../lib/statements.js'
@@ -16,7 +16,7 @@ const share = list => Math.round(list.reduce((sum, m) => sum + (Number(m.percent
  */
 export default function DealDrawer({
   deal, milestones, statements, ownerName, today, isAdmin, busy, formatDate, statusFor, author,
-  onClose, onEdit, onMoveStage, onSchedule, onMilestoneStatus, onCreateStatement, onMarkPaid, onCancelStatement, onDownload,
+  onClose, onEdit, onArchive, onMoveStage, onSchedule, onMilestoneStatus, onCreateStatement, onMarkPaid, onCancelStatement, onDownload,
 }) {
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose() }
@@ -55,6 +55,7 @@ export default function DealDrawer({
           <div><dt>Currency</dt><dd>{deal.currency === 'USD' ? 'USD' : 'PHP'}</dd></div>
         </dl>
         <button type="button" className="outline drawer-edit" onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Edit deal</button>
+        {isAdmin && onArchive && <button type="button" className="outline drawer-edit" onClick={onArchive}><Archive size={14} aria-hidden="true" /> Archive</button>}
 
         {!lost && (
           <ol className="billing-steps" aria-label="Billing progress">
@@ -104,7 +105,7 @@ export default function DealDrawer({
                       <div className="ms-main">
                         <b>{milestone.name}</b>
                         {milestone.description && <small className="ms-desc">{milestone.description}</small>}
-                        <small>{Number(milestone.percentage)}% · due {formatDate(milestone.due_date)}</small>
+                        <small>{Number(milestone.percentage)}% · target {formatDate(milestone.due_date)}</small>
                       </div>
                       <div className="ms-side">
                         <strong><Money value={milestone.amount} record={deal} /></strong>

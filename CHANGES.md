@@ -1,7 +1,7 @@
 # Audit changes
 
 Week 2 (billing statements, accounts, currencies)
-- Sign in with Google, plus a second step: a 6-digit code emailed by the sign-in code server (server/, on Render, sent through the Gmail API), required by the database rules.
+- Sign in with Google. Only people added on the Team page can see CRM data; the emailed sign-in code was removed.
 - Team page: administrators add users by Gmail address and role; first Google sign-in creates the profile.
 - Billing statements replace invoices everywhere in the app: one statement can bill several milestones; due date defaults to 15 days and can be changed; statuses Issued / Delayed (over 30 days) / Paid / Cancelled; actions Download billing, Mark as Paid, Cancel; statements cannot be edited.
 - PDF follows the company billing statement template.

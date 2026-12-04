@@ -5,10 +5,7 @@ service cloud.firestore {
     // ---------- helpers ----------
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function signedIn() { return request.auth != null; }
-    // This sign-in session passed the emailed-code step: the code server sets code_auth_time to
-    // the session's auth_time, so every new sign-in needs a new code.
-    function codeVerified() { return request.auth.token.get('code_auth_time', 0) == request.auth.token.auth_time; }
-    function active() { return signedIn() && codeVerified() && me().is_active == true; }
+    function active() { return signedIn() && me().is_active == true; }
     function admin() { return active() && me().role == 'admin'; }
     function sales() { return active() && me().role == 'sales_rep'; }
     function validStage(s) { return s in ['Lead', 'Qualified', 'Proposal Sent', 'Closed Won', 'Closed Lost']; }
@@ -124,12 +121,14 @@ service cloud.firestore {
         && validStage(request.resource.data.stage)
         && request.resource.data.value >= 0
         && validCurrency(request.resource.data);
+      // Archiving (hiding without deleting) is for administrators only.
       allow update: if validStage(request.resource.data.stage)
         && request.resource.data.value >= 0
         && validCurrency(request.resource.data)
         && (admin() || (sales()
               && resource.data.assigned_to == request.auth.uid
-              && request.resource.data.assigned_to == resource.data.assigned_to));
+              && request.resource.data.assigned_to == resource.data.assigned_to
+              && request.resource.data.get('archived', false) == resource.data.get('archived', false)));
       allow delete: if admin();
 
       // Activity log: notes and stage changes. Anyone who can see the deal can read and add
@@ -181,7 +180,8 @@ service cloud.firestore {
 
     // ---------- billing statements (the invoices collection) ----------
     // Issued for one or more Ready milestones, then never edited: an administrator marks it
-    // Paid, or the owner (or an administrator) cancels it. Paid and Cancelled are final.
+    // Paid, or the owner (or an administrator) cancels it. Paid and Cancelled are final, and
+    // only then can an administrator archive (hide) or restore it; nothing is ever deleted.
     match /invoices/{id} {
       allow read: if admin() || (sales() && resource.data.assigned_to == request.auth.uid);
       allow create: if active()
@@ -193,7 +193,11 @@ service cloud.firestore {
           && changed().hasOnly(['status', 'paid_at', 'paid_marked_by_uid', 'payment_reference', 'amount_php', 'php_rate', 'updated_at']))
         || ((admin() || (sales() && resource.data.assigned_to == request.auth.uid))
           && request.resource.data.status == 'Cancelled'
-          && changed().hasOnly(['status', 'cancelled_at', 'cancelled_by_uid', 'updated_at'])));
+          && changed().hasOnly(['status', 'cancelled_at', 'cancelled_by_uid', 'updated_at'])))
+        || (admin()
+          && resource.data.status in ['Paid', 'Cancelled']
+          && request.resource.data.archived is bool
+          && changed().hasOnly(['archived', 'updated_at']));
       allow delete: if false;
     }
 
@@ -208,8 +212,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // email_codes/{uid} (hashed sign-in codes) is written only by the code server, which
-    // bypasses these rules; browsers never read or write it.
     match /{document=**} { allow read, write: if false; }
   }
 }

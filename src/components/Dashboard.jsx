@@ -1,6 +1,6 @@
-import { useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
+import { Fragment,useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
 import { DndContext, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
-import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,UserCog,Menu as MenuIcon } from 'lucide-react'
+import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,UserCog,Menu as MenuIcon } from 'lucide-react'
 import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import GlobalSearch from './GlobalSearch.jsx'
@@ -27,6 +27,7 @@ import { subscribeToWorkspace } from '../services/workspace.js'
 import { dealsReport, invoicesReport, reportCsv } from '../lib/reports.js'
 import { buildReport } from '../lib/xlsx.js'
 import { contactSearchText, contactsOf } from '../lib/contacts.js'
+import { setArchived } from '../services/archive.js'
 import { PageHeader, EmptyState, SkeletonRows, SkeletonBlock, SplitBar, DueChip, InitialsBadge, ConfirmDialog, Pager, Money, StatusPill, SortTh } from './ui.jsx'
 import usePagination from './usePagination.js'
 import useSort from './useSort.js'
@@ -233,6 +234,10 @@ export default function Dashboard({profile,onLogout}){
  })
  const [page,setPage]=useState('Overview'),[clients,setClients]=useState([]),[deals,setDeals]=useState([]),[milestones,setMilestones]=useState([]),[invoices,setInvoices]=useState([]),[users,setUsers]=useState([])
  const [industryFilter,setIndustryFilter]=useState('All')
+ const [showArchived,setShowArchived]=useState({clients:false,deals:false,milestones:false,invoices:false})
+ const toggleArchived=key=>setShowArchived(current=>({...current,[key]:!current[key]}))
+ // Administrators only: a checkbox that adds archived records back into a list.
+ const archivedToggle=(key,count,onChange)=>admin&&<label className="archived-toggle"><input type="checkbox" checked={showArchived[key]} onChange={()=>{toggleArchived(key);onChange?.()}}/>Show archived{count?` (${count})`:''}</label>
  const [search,setSearch]=useState(''),[modal,setModal]=useState(''),[editing,setEditing]=useState(null),[notice,setNotice]=useState(''),[noticeTone,setNoticeTone]=useState('ok'),[mobileNav,setMobileNav]=useState(false)
  const [collapsed, setCollapsed] = useState(() => { try { return window.localStorage.getItem('eacomm-crm:sidebar') === 'collapsed' } catch { return false } })
  const [signingOut, setSigningOut] = useState(false)
@@ -272,14 +277,24 @@ export default function Dashboard({profile,onLogout}){
    onError: (name, error) => { recordSourceState(name, 'error'); setNoticeTone('error'); setNotice(name + ': ' + error.message) },
   })
  }, [admin, profile.uid])
- const visibleDeals=admin?deals:deals.filter(d=>d.assigned_to===profile.uid)
+ // Archived records stay in the database but are left out of the app, unless an
+ // administrator turns on "Show archived" on that page. A deal's milestones go with it.
+ const ownDeals=admin?deals:deals.filter(d=>d.assigned_to===profile.uid)
+ const visibleDeals=ownDeals.filter(d=>!d.archived)
+ const archivedDeals=ownDeals.filter(d=>d.archived)
+ const archivedDealIds=new Set(archivedDeals.map(d=>d.id))
  const visibleClients=clients
- const visibleMilestones=admin?milestones:milestones.filter(m=>m.assigned_to===profile.uid)
- const visibleInvoices=admin?invoices:invoices.filter(i=>i.assigned_to===profile.uid)
+ const ownMilestones=(admin?milestones:milestones.filter(m=>m.assigned_to===profile.uid)).filter(m=>!archivedDealIds.has(m.deal_id))
+ const visibleMilestones=ownMilestones.filter(m=>!m.archived)
+ const archivedMilestones=ownMilestones.filter(m=>m.archived)
+ const ownInvoices=admin?invoices:invoices.filter(i=>i.assigned_to===profile.uid)
+ const visibleInvoices=ownInvoices.filter(i=>!i.archived)
+ const archivedInvoices=ownInvoices.filter(i=>i.archived)
  // Totals, charts and reports use these PHP views; tables and cards show each record's own currency.
- const phpDeals = useMemo(() => visibleDeals.map(d => phpDeal(d, rate)), [visibleDeals, rate])
- const phpMilestones = useMemo(() => visibleMilestones.map(m => phpMilestone(m, rate)), [visibleMilestones, rate])
- const phpStatements = useMemo(() => visibleInvoices.map(s => phpStatement(s, rate)), [visibleInvoices, rate])
+ const phpDeals = visibleDeals.map(d => phpDeal(d, rate))
+ const phpMilestones = visibleMilestones.map(m => phpMilestone(m, rate))
+ // Money totals keep archived statements (only paid or cancelled ones can be archived).
+ const phpStatements = ownInvoices.map(s => phpStatement(s, rate))
  const analytics = buildWorkspaceAnalytics({ deals: phpDeals, invoices: phpStatements, milestones: phpMilestones, today })
  const usdInUse = visibleDeals.some(d => currencyOf(d) === 'USD')
  const rateNote = `USD amounts are shown in PHP at ₱${rate.toFixed(2)} per US$1${rateInfo.asOf ? ` (rate of ${date(rateInfo.asOf)})` : ''}${rateInfo.source === 'fallback' ? ' — an estimate, the live rate could not be loaded' : ''}.`
@@ -515,6 +530,27 @@ export default function Dashboard({profile,onLogout}){
   }
  }
 
+ async function restoreClient(client) {
+  try { await clientService.restoreClient(client.id); notify(`${client.company_name} restored.`) } catch (error) { warn(error.message) }
+ }
+
+ /** Hides a deal, milestone, or billing statement without deleting it; Undo brings it back. */
+ async function archiveRecord(collectionName, record, { name, body }) {
+  if (!admin) return
+  const confirmed = await askConfirm({ title: `Archive ${name}?`, body: `${body} Nothing is deleted: turn on Show archived to see or restore it.`, confirmLabel: 'Archive' })
+  if (!confirmed) return
+  try {
+   await setArchived(collectionName, record.id, true)
+   notify(`${name} archived.`, 'ok', { label: 'Undo', run: () => restoreRecord(collectionName, record, name) })
+  } catch (error) { warn(error.message) }
+ }
+ async function restoreRecord(collectionName, record, name) {
+  try { await setArchived(collectionName, record.id, false); notify(`${name} restored.`) } catch (error) { warn(error.message) }
+ }
+ const archiveDeal = deal => archiveRecord('deals', deal, { name: deal.title || 'this deal', body: 'The deal and its milestones are hidden from the pipeline, milestones, and reports. Its billing statements stay.' })
+ const archiveMilestone = milestone => archiveRecord('milestones', milestone, { name: milestone.name || 'this milestone', body: 'The milestone is hidden from the Milestones page and the deal.' })
+ const archiveStatement = statement => archiveRecord('invoices', statement, { name: `Billing statement ${statement.invoice_number}`, body: 'It is hidden from the Billing Statements list. Collected revenue still counts it.' })
+
  function invoiceStatus(invoice) {
   return statementStatus(invoice, today)
  }
@@ -539,19 +575,33 @@ export default function Dashboard({profile,onLogout}){
  }, {})).sort((a, b) => (b.wonValue + b.openValue) - (a.wonValue + a.openValue))
  // Industries come from the clients themselves, so the filter only lists ones in use.
  const industries = [...new Set(visibleClients.filter(c => !c.archived).map(c => String(c.industry ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b))
- const activeFilteredClients = filtered.filter(c => !c.archived && (industryFilter === 'All' || String(c.industry ?? '').trim() === industryFilter))
+ const activeFilteredClients = filtered.filter(c => (showArchived.clients || !c.archived) && (industryFilter === 'All' || String(c.industry ?? '').trim() === industryFilter))
  // Clicking a column header sorts that table; the page goes back to the first page.
  const clientSort = useSort(activeFilteredClients, {
   company: c => c.company_name, industry: c => c.industry, contact: c => contactsOf(c).find(p => p.is_primary)?.name ?? contactsOf(c)[0]?.name,
   contacts: c => contactsOf(c).length, billed: c => Number(c.total_billed_php) || 0,
  }, { onChange: () => clientPager.setPage(0) })
  const clientPager = usePagination(clientSort.items, 15)
- const milestoneSort = useSort(visibleMilestones, {
-  name: m => m.name, client: m => m.client_name, share: m => Number(m.percentage) || 0,
+ // Milestones are listed per project (deal): projects A–Z by client, then each project's
+ // milestones by target date unless a column header is clicked.
+ const milestoneProject = m => m.deal_id || `${m.client_name}|${m.deal_title}`
+ const tableMilestones = showArchived.milestones ? [...visibleMilestones, ...archivedMilestones] : visibleMilestones
+ const byProject = [...tableMilestones].sort((a, b) => String(a.client_name ?? '').localeCompare(String(b.client_name ?? ''))
+  || String(a.deal_title ?? '').localeCompare(String(b.deal_title ?? '')) || String(a.due_date ?? '').localeCompare(String(b.due_date ?? '')))
+ const milestoneSort = useSort(byProject, {
+  name: m => m.name, share: m => Number(m.percentage) || 0,
   amount: m => toPhp(m.amount, currencyOf(m), rate), due: m => m.due_date, status: m => milestoneLabel(m.status),
  }, { onChange: () => milestonePager.setPage(0) })
- const milestonePager = usePagination(milestoneSort.items, 15)
- const shownInvoices = invoiceFilter === 'All' ? visibleInvoices : visibleInvoices.filter(inv => invoiceStatus(inv) === invoiceFilter)
+ const projectOrder = [...new Set(byProject.map(milestoneProject))]
+ const groupedMilestones = [...milestoneSort.items].sort((a, b) => projectOrder.indexOf(milestoneProject(a)) - projectOrder.indexOf(milestoneProject(b)))
+ const projectSummary = Object.fromEntries(projectOrder.map(key => {
+  const all = tableMilestones.filter(m => milestoneProject(m) === key)
+  const list = all.filter(m => !m.archived)
+  return [key, { count: list.length, paid: list.filter(m => m.status === 'Paid').length, total: list.reduce((sum, m) => sum + (Number(m.amount) || 0), 0), first: all[0] }]
+ }))
+ const milestonePager = usePagination(groupedMilestones, 15)
+ const tableInvoices = showArchived.invoices ? [...visibleInvoices, ...archivedInvoices] : visibleInvoices
+ const shownInvoices = invoiceFilter === 'All' ? tableInvoices : tableInvoices.filter(inv => invoiceStatus(inv) === invoiceFilter)
  const invoiceSort = useSort(shownInvoices, {
   number: inv => inv.invoice_number, client: inv => inv.client_name, issued: inv => inv.issue_date, due: inv => inv.due_date,
   amount: inv => toPhp(invoiceAmount(inv), currencyOf(inv), rate), status: inv => invoiceStatus(inv),
@@ -713,15 +763,17 @@ export default function Dashboard({profile,onLogout}){
    onOpenDeal={openDeal}
   />
  )}
- {page==='Clients & Contacts'&&<><PageHeader title="Clients & Contacts" sub="Company records and the people you work with." figures={clientFigures} action={()=>{setEditing(null);setModal('client')}} actionLabel="Add client"/><div className="toolbar"><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients, contacts, email, address…" value={search} onChange={e=>{setSearch(e.target.value);clientPager.setPage(0)}}/></div>{industries.length>0&&<div className="invoice-status-filter"><span>Industry</span><DashboardDropdown label={industryFilter==='All'?'All industries':industryFilter} accessibleLabel={`Filter clients by industry, ${industryFilter==='All'?'all industries':industryFilter}`} options={['All',...industries].map(value=>({label:value==='All'?'All industries':value,checked:value===industryFilter,select:()=>{setIndustryFilter(value);clientPager.setPage(0)}}))}/></div>}</div><div className="table-wrap"><table><thead><tr><SortTh sort={clientSort} column="company">Company</SortTh><SortTh sort={clientSort} column="industry">Industry</SortTh><SortTh sort={clientSort} column="contact">Primary contact</SortTh><th>Email / Phone</th><SortTh sort={clientSort} column="contacts">Contacts</SortTh><SortTh sort={clientSort} column="billed">Total billed</SortTh><th>Status</th><th>Actions</th></tr></thead><tbody>{sourceStates.clients!=='ready'?<SkeletonRows rows={4} columns={8}/>:clientPager.items.map(c=><ClientRow key={c.id} client={c} columns={8} formatMoney={money} canArchive={admin} status={<StatusPill value="Active"/>} onOpen={()=>setClientDrawerId(c.id)} onEdit={()=>{setEditing(c);setModal('client')}} onArchive={()=>archiveClient(c)}/>)}</tbody></table><Pager pager={clientPager} label="clients"/>{sourceStates.clients==='ready'&&!activeFilteredClients.length&&(search||industryFilter!=='All'
+ {page==='Clients & Contacts'&&<><PageHeader title="Clients & Contacts" sub="Company records and the people you work with." figures={clientFigures} action={()=>{setEditing(null);setModal('client')}} actionLabel="Add client"/><div className="toolbar"><div className="search"><Search size={16}/><input aria-label="Search clients" placeholder="Search clients, contacts, email, address…" value={search} onChange={e=>{setSearch(e.target.value);clientPager.setPage(0)}}/></div>{archivedToggle('clients',visibleClients.length-activeClients.length,()=>clientPager.setPage(0))}{industries.length>0&&<div className="invoice-status-filter"><span>Industry</span><DashboardDropdown label={industryFilter==='All'?'All industries':industryFilter} accessibleLabel={`Filter clients by industry, ${industryFilter==='All'?'all industries':industryFilter}`} options={['All',...industries].map(value=>({label:value==='All'?'All industries':value,checked:value===industryFilter,select:()=>{setIndustryFilter(value);clientPager.setPage(0)}}))}/></div>}</div><div className="table-wrap"><table><thead><tr><SortTh sort={clientSort} column="company">Company</SortTh><SortTh sort={clientSort} column="industry">Industry</SortTh><SortTh sort={clientSort} column="contact">Primary contact</SortTh><th>Email / Phone</th><SortTh sort={clientSort} column="contacts">Contacts</SortTh><SortTh sort={clientSort} column="billed">Total billed</SortTh><th>Status</th><th>Actions</th></tr></thead><tbody>{sourceStates.clients!=='ready'?<SkeletonRows rows={4} columns={8}/>:clientPager.items.map(c=><ClientRow key={c.id} client={c} columns={8} formatMoney={money} canArchive={admin} status={<StatusPill value={c.archived?'Archived':'Active'}/>} onOpen={()=>setClientDrawerId(c.id)} onEdit={()=>{setEditing(c);setModal('client')}} onArchive={()=>archiveClient(c)} onRestore={()=>restoreClient(c)}/>)}</tbody></table><Pager pager={clientPager} label="clients"/>{sourceStates.clients==='ready'&&!activeFilteredClients.length&&(search||industryFilter!=='All'
  ?<EmptyState icon={Search} title="No clients match" text={search?`Nothing matches “${search}”${industryFilter!=='All'?` in ${industryFilter}`:''}. Try a company name, contact, or email.`:`No active clients in ${industryFilter}.`}/>
  :<EmptyState icon={Users} title="No clients yet" text="Add your first client to start tracking contacts, deals, and billing." actionLabel="Add client" onAction={()=>{setEditing(null);setModal('client')}}/>)}</div></>}
- {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div><DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}><div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>)}</div></DndContext><p className="hint">Click a deal to see its billing, notes, and next step. Drag a card to another column to change its stage. Column totals are in PHP.</p>{usdInUse&&<p className="hint">{rateNote}</p>}</>}
- {page==='Milestones'&&<><PageHeader title="Milestones" sub="Milestone payments for closed-won deals, from pending to paid." action={()=>openBillingModal('milestone')} actionLabel="Create milestone payments"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to bill" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Billed" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{dealProgress.length>0&&<section className="panel progress-panel"><header><div><b>Payment progress by deal</b><small>Share of each deal's schedule that is paid, billed, or still open</small></div></header><ul className="deal-progress">{dealProgress.map(g=><li key={g.id}><span className="deal-progress-name"><b>{g.title}</b><small>{g.client}</small></span><SplitBar label={`${g.title}: ${g.paid}% paid, ${g.invoiced}% billed, ${g.open}% open`} format={v=>`${Math.round(v*100)/100}%`} segments={[{label:'Paid',value:g.paid,color:'var(--green)'},{label:'Billed',value:g.invoiced,color:'var(--stage-qualified)'},{label:'Open',value:g.open,color:'#dfe5e0'}]}/></li>)}</ul></section>}<div className="table-wrap"><table><thead><tr><SortTh sort={milestoneSort} column="name">Milestone</SortTh><SortTh sort={milestoneSort} column="client">Client / Deal</SortTh><SortTh sort={milestoneSort} column="share">Share</SortTh><SortTh sort={milestoneSort} column="amount">Amount</SortTh><SortTh sort={milestoneSort} column="due">Due date</SortTh><SortTh sort={milestoneSort} column="status">Status</SortTh></tr></thead><tbody>{milestonePager.items.map(m=><tr key={m.id}><td data-label="Milestone"><b>{m.name}</b>{m.description&&<small>{m.description}</small>}</td><td data-label="Client / Deal">{m.client_name}<small>{m.deal_title}</small></td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num"><Money value={m.amount} record={m}/></td><td data-label="Due date">{date(m.due_date)}</td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
+ {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div><DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragEnd={({active,over})=>{if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}><div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>)}</div></DndContext><p className="hint">Click a deal to see its billing, notes, and next step. Drag a card to another column to change its stage. Column totals are in PHP.</p>{admin&&archivedDeals.length>0&&<div className="toolbar">{archivedToggle('deals',archivedDeals.length)}</div>}{showArchived.deals&&archivedDeals.length>0&&<section className="panel"><header><div><b>Archived deals</b><small>Hidden from the pipeline, milestones, and reports. Restore one to bring it back.</small></div></header><div className="table-scroll"><table><thead><tr><th>Deal</th><th>Client</th><th>Stage</th><th>Value</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{archivedDeals.map(d=><tr key={d.id} data-inactive><td data-label="Deal"><b>{d.title}</b></td><td data-label="Client">{d.client_name}</td><td data-label="Stage">{d.stage}</td><td data-label="Value"><Money value={d.value} record={d}/></td><td data-label="Actions" className="row-actions"><button type="button" className="small-action" onClick={()=>restoreRecord('deals',d,d.title||'Deal')}><ArchiveRestore size={14} aria-hidden="true"/> Restore</button></td></tr>)}</tbody></table></div></section>}{usdInUse&&<p className="hint">{rateNote}</p>}</>}
+ {page==='Milestones'&&<><PageHeader title="Milestones" sub="Milestone payments for closed-won deals, from pending to paid. Target dates are tentative; each billing statement sets its own due date." action={()=>openBillingModal('milestone')} actionLabel="Create milestone payments"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to bill" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Billed" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{dealProgress.length>0&&<section className="panel progress-panel"><header><div><b>Payment progress by deal</b><small>Share of each deal's schedule that is paid, billed, or still open</small></div></header><ul className="deal-progress">{dealProgress.map(g=><li key={g.id}><span className="deal-progress-name"><b>{g.title}</b><small>{g.client}</small></span><SplitBar label={`${g.title}: ${g.paid}% paid, ${g.invoiced}% billed, ${g.open}% open`} format={v=>`${Math.round(v*100)/100}%`} segments={[{label:'Paid',value:g.paid,color:'var(--green)'},{label:'Billed',value:g.invoiced,color:'var(--stage-qualified)'},{label:'Open',value:g.open,color:'#dfe5e0'}]}/></li>)}</ul></section>}{admin&&archivedMilestones.length>0&&<div className="toolbar">{archivedToggle('milestones',archivedMilestones.length,()=>milestonePager.setPage(0))}</div>}<div className="table-wrap"><table><thead><tr><SortTh sort={milestoneSort} column="name">Milestone</SortTh><SortTh sort={milestoneSort} column="share">Share</SortTh><SortTh sort={milestoneSort} column="amount">Amount</SortTh><SortTh sort={milestoneSort} column="due">Target date</SortTh><SortTh sort={milestoneSort} column="status">Status</SortTh>{admin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{milestonePager.items.map((m,i,rows)=>{const key=milestoneProject(m);const info=projectSummary[key];const head=i===0||milestoneProject(rows[i-1])!==key;return <Fragment key={m.id}>{head&&<tr className="project-row"><th colSpan={admin?6:5} scope="colgroup"><span className="project-name"><b>{m.deal_title||'Untitled project'}</b><small>{m.client_name}</small></span><span className="project-meta">{info.count} {info.count===1?'milestone':'milestones'} · {info.paid} paid · <Money value={info.total} record={info.first} inline/></span></th></tr>}<tr><td data-label="Milestone" data-inactive={m.archived||undefined}><b>{m.name}</b>{m.description&&<small>{m.description}</small>}</td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num"><Money value={m.amount} record={m}/></td><td data-label="Target date">{date(m.due_date)}<small>Tentative</small></td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{m.archived?<StatusPill value="Archived"/>:editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
    ? <select className="status-select" data-tone={m.status==='Ready to Invoice'?'positive':'neutral'} aria-label={`Status for ${m.name}`} value={m.status} disabled={billingBusy} onChange={event=>changeMilestone(m,event.target.value)}>
       {editableMilestoneStatuses.map(status => <option key={status} value={status}>{milestoneLabel(status)}</option>)}
      </select>
-   : <StatusPill value={m.status}/>}</td></tr>)}</tbody></table><Pager pager={milestonePager} label="milestones"/>{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestone payments yet" text="When a deal is closed won, create its milestone payments here (for example 30 / 40 / 30)." actionLabel="Create milestone payments" onAction={()=>openBillingModal('milestone')}/>}</div></>}
+   : <StatusPill value={m.status}/>}</td>{admin&&<td data-label="Actions" className="row-actions">{m.archived
+   ? <button type="button" className="icon-btn" title="Restore" aria-label={`Restore ${m.name}`} onClick={()=>restoreRecord('milestones',m,m.name)}><ArchiveRestore size={15}/></button>
+   : m.status!=='Invoiced'&&<button type="button" className="icon-btn" title="Archive" aria-label={`Archive ${m.name}`} onClick={()=>archiveMilestone(m)}><Archive size={15}/></button>}</td>}</tr></Fragment>})}</tbody></table><Pager pager={milestonePager} label="milestones"/>{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestone payments yet" text="When a deal is closed won, create its milestone payments here (for example 30 / 40 / 30)." actionLabel="Create milestone payments" onAction={()=>openBillingModal('milestone')}/>}</div></>}
  {page === 'Billing Statements' && (
   <>
    <PageHeader title="Billing Statements" sub="Issued billing statements, collections, and what is still owed (totals in PHP)." action={() => openStatementForm()} actionLabel="Create billing statement" />
@@ -751,6 +803,7 @@ export default function Dashboard({profile,onLogout}){
        select: () => setInvoiceFilter(status),
       }))} />
     </div>
+    {admin&&archivedInvoices.length>0&&archivedToggle('invoices',archivedInvoices.length,()=>invoicePager.setPage(0))}
     <ExportMenu alignEnd onExcel={exportInvoicesExcel} onCsv={exportInvoicesCsv} onPdf={exportInvoicesPdf} />
    </div>
    <div className="table-wrap">
@@ -761,17 +814,20 @@ export default function Dashboard({profile,onLogout}){
        const status = invoiceStatus(invoice)
        const open = isOpenStatement(invoice)
        return (
-        <tr key={invoice.id}>
+        <tr key={invoice.id} data-inactive={invoice.archived || undefined}>
          <td data-label="Statement no."><b>{invoice.invoice_number}</b></td>
          <td data-label="Client / Project">{invoice.client_name}<small>{invoice.deal_title ?? invoice.project}{invoice.milestone_title ? ` · ${invoice.milestone_title}` : ''}</small></td>
          <td data-label="Date issued">{date(invoice.issue_date)}</td>
          <td data-label="Due date">{date(invoice.due_date)}{open && <small><DueChip value={invoice.due_date} today={today} /></small>}</td>
          <td data-label="Amount"><Money value={invoiceAmount(invoice)} record={invoice} /></td>
-         <td data-label="Status"><StatusPill value={status} /></td>
+         <td data-label="Status"><StatusPill value={status} />{invoice.archived && <small>Archived</small>}</td>
          <td data-label="Actions" className="row-actions statement-row-actions">
           <button className="small-action" type="button" onClick={() => downloadInvoice(invoice)} aria-label={`Download billing statement ${invoice.invoice_number}`}><FileDown size={14} aria-hidden="true" /> Download billing</button>
           {admin && open && <button className="small-action" type="button" disabled={billingBusy} onClick={() => { setPaymentInvoice(invoice); openBillingModal('payment') }}>Mark as Paid</button>}
           {open && (admin || invoice.assigned_to === profile.uid) && <button className="small-action danger" type="button" disabled={billingBusy} onClick={() => cancelStatement(invoice)}>Cancel</button>}
+          {admin && !open && (invoice.archived
+           ? <button className="icon-btn" type="button" title="Restore" aria-label={`Restore billing statement ${invoice.invoice_number}`} onClick={() => restoreRecord('invoices', invoice, `Billing statement ${invoice.invoice_number}`)}><ArchiveRestore size={15} /></button>
+           : <button className="icon-btn" type="button" title="Archive" aria-label={`Archive billing statement ${invoice.invoice_number}`} onClick={() => archiveStatement(invoice)}><Archive size={15} /></button>)}
          </td>
         </tr>
        )
@@ -920,6 +976,7 @@ export default function Dashboard({profile,onLogout}){
    author={author}
    onClose={() => setDrawerDealId(null)}
    onEdit={() => { setEditing(drawerDeal); setModal('deal') }}
+   onArchive={() => { const deal = drawerDeal; setDrawerDealId(null); archiveDeal(deal) }}
    onMoveStage={stage => moveDeal(drawerDeal.id, stage)}
    onSchedule={() => { setSchedulePreset(drawerDeal.id); openBillingModal('milestone') }}
    onMilestoneStatus={changeMilestone}
