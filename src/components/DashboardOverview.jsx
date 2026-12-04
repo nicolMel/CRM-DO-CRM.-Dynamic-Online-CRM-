@@ -237,6 +237,11 @@ function attentionItems({ deals, invoices, milestones, today, formatMoney }) {
   for (const milestone of milestones) {
     if (milestone.status === 'Ready to Invoice' && !milestone.invoice_id) {
       items.push({ key: 'm' + milestone.id, rank: 2, deal: dealById[milestone.deal_id], title: `Bill this milestone: ${milestone.name}`, detail: `${milestone.deal_title || ''} · ${formatMoney(milestone.amount)}` })
+    } else if (milestone.status === 'Pending') {
+      // The target date is tentative, so a passed one only asks someone to check on the work.
+      const day = calendarDay(milestone.due_date)
+      const days = day === null ? null : Math.round(today - day)
+      if (days !== null && days >= 0) items.push({ key: 't' + milestone.id, rank: 1, tone: 'warn', deal: dealById[milestone.deal_id], title: `${milestone.name} is ${days === 0 ? 'due today' : `${plural(days, 'day')} past its target date`}`, detail: `${milestone.client_name || ''} · ${milestone.deal_title || ''} · still pending` })
     }
   }
   for (const deal of deals) {
@@ -340,7 +345,7 @@ export default function DashboardOverview({ displayName, roleLabel, photo, stage
               <header className={styles.cardHeader}>
                 <div>
                   <h2 id={attentionTitleId}>Needs attention</h2>
-                  <p className={styles.cardSub}>{attention.length ? `${plural(attention.length, 'item')} waiting, most urgent first` : 'Delayed billing statements, milestones to bill, and deals closing soon appear here'}</p>
+                  <p className={styles.cardSub}>{attention.length ? `${plural(attention.length, 'item')} waiting, most urgent first` : 'Delayed billing statements, milestones past their target date or ready to bill, and deals closing soon appear here'}</p>
                 </div>
               </header>
               {attention.length === 0 ? (

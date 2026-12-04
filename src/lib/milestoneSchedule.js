@@ -40,7 +40,7 @@ export function scheduleProblems(existing, rows) {
     const pct = Number(row.percentage)
     if (!row.name.trim()) problems.push(`Milestone ${i + 1} needs a name.`)
     if (!(pct > 0)) problems.push(`Milestone ${i + 1} needs a percentage above 0.`)
-    if (!row.due_date) problems.push(`Milestone ${i + 1} needs a due date.`)
+    if (!row.due_date) problems.push(`Milestone ${i + 1} needs a target date (it can change later).`)
   })
   const total = scheduledPercent(existing) + rows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0)
   if (total > 100 + EPSILON) problems.push(`The schedule is ${cents(total)}%. Remove ${cents(total - 100)}% to reach exactly 100%.`)

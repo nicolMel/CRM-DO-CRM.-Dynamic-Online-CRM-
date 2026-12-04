@@ -215,6 +215,35 @@ test('paid and cancelled statements are final, even for admins', async () => {
   await denied(updateDoc(doc(admin, 'invoices/cancelled'), { status: 'Paid' }))
 })
 
+/* ---------- Archiving (hide, never delete) ---------- */
+
+test('only admins can archive or restore a deal', async () => {
+  await denied(updateDoc(doc(rep, 'deals/rep-deal'), { archived: true }))
+  await allowed(updateDoc(doc(admin, 'deals/rep-deal'), { archived: true }))
+  await denied(updateDoc(doc(rep, 'deals/rep-deal'), { archived: false }))
+  await allowed(updateDoc(doc(admin, 'deals/rep-deal'), { archived: false }))
+  await denied(deleteDoc(doc(rep, 'deals/rep-deal')))
+})
+
+test('only admins can archive a milestone', async () => {
+  await seed('milestones/m1', milestone('won-deal'))
+  await denied(updateDoc(doc(rep, 'milestones/m1'), { archived: true }))
+  await allowed(updateDoc(doc(admin, 'milestones/m1'), { archived: true }))
+})
+
+test('admins can archive and restore paid or cancelled statements, never open ones', async () => {
+  await seed('invoices/paid', statement('Paid'))
+  await seed('invoices/cancelled', statement('Cancelled'))
+  await seed('invoices/open', statement('Issued'))
+  await denied(updateDoc(doc(rep, 'invoices/paid'), { archived: true }))
+  await allowed(updateDoc(doc(admin, 'invoices/paid'), { archived: true }))
+  await allowed(updateDoc(doc(admin, 'invoices/paid'), { archived: false }))
+  await allowed(updateDoc(doc(admin, 'invoices/cancelled'), { archived: true }))
+  await denied(updateDoc(doc(admin, 'invoices/open'), { archived: true }))
+  await denied(updateDoc(doc(admin, 'invoices/paid'), { archived: true, amount: 1 }))
+  await denied(deleteDoc(doc(admin, 'invoices/paid')))
+})
+
 test('older Sent statements can still be paid or cancelled', async () => {
   await seed('invoices/old', statement('Sent', { milestone_ids: null }))
   await allowed(updateDoc(doc(admin, 'invoices/old'), { status: 'Cancelled' }))

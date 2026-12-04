@@ -59,7 +59,7 @@ export default function StatementForm({ deals, readyMilestonesFor, today, format
               <span className="statement-pick-main">
                 <b>{m.name}</b>
                 {m.description && <small>{m.description}</small>}
-                <small>{Number(m.percentage)}% · due {formatDate(m.due_date)}</small>
+                <small>{Number(m.percentage)}% · target {formatDate(m.due_date)}</small>
               </span>
               <Money value={m.amount} currency={currency} />
             </label>
