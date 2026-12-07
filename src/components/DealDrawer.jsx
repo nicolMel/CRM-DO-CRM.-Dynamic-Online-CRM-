@@ -43,7 +43,11 @@ export default function DealDrawer({
             <span className="drawer-eyebrow">{deal.client_name || 'No client linked'}</span>
             <h2 id="deal-drawer-title">{deal.title || 'Untitled deal'}</h2>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close deal details"><X size={18} /></button>
+          <div className="drawer-head-actions">
+            <button type="button" className="icon-btn" onClick={onEdit} aria-label="Edit deal" title="Edit deal"><Pencil size={16} /></button>
+            {isAdmin && onArchive && <button type="button" className="icon-btn" onClick={onArchive} aria-label="Archive deal" title="Archive deal"><Archive size={16} /></button>}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close deal details" title="Close"><X size={18} /></button>
+          </div>
         </header>
 
         <dl className="drawer-facts">
@@ -54,8 +58,6 @@ export default function DealDrawer({
           <div><dt>Probability</dt><dd>{Number(deal.probability) || 0}%</dd></div>
           <div><dt>Currency</dt><dd>{deal.currency === 'USD' ? 'USD' : 'PHP'}</dd></div>
         </dl>
-        <button type="button" className="outline drawer-edit" onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Edit deal</button>
-        {isAdmin && onArchive && <button type="button" className="outline drawer-edit" onClick={onArchive}><Archive size={14} aria-hidden="true" /> Archive</button>}
 
         {!lost && (
           <ol className="billing-steps" aria-label="Billing progress">

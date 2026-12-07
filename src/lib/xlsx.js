@@ -2,6 +2,7 @@
 // An .xlsx file is a zip of XML parts; this builds those parts and zips them uncompressed.
 
 import { manilaToday } from './format.js'
+import { COMPANY } from './company.js'
 
 const enc = new TextEncoder()
 const esc = value => String(value ?? '')
@@ -36,9 +37,9 @@ function zip(files) {
   const central = []
   let offset = 0
 
-  for (const [name, text] of files) {
+  for (const [name, text] of files) { // text: a string, or bytes (images)
     const nameBytes = enc.encode(name)
-    const data = enc.encode(text)
+    const data = typeof text === 'string' ? enc.encode(text) : text
     const crc = crc32(data)
 
     const local = new DataView(new ArrayBuffer(30))
@@ -86,16 +87,16 @@ function zip(files) {
   })
 }
 
-/* ---------- styles ---------- */
+/* ---------- styles (the billing statement template's look) ---------- */
 
 // Cell style indexes (positions in cellXfs below).
 const S = {
-  title: 1, subtitle: 2, head: 3, headNum: 4,
-  text: 5, strong: 6, money: 7, date: 8, percent: 9, int: 10,
-  totalLabel: 11, totalMoney: 12, totalInt: 13,
-  positive: 14, complete: 15, alert: 16, neutral: 17, headCenter: 18, amount: 19,
+  company: 1, details: 2, title: 3, titleRule: 4, subtitle: 5,
+  head: 6, headNum: 7, text: 8, strong: 9, money: 10, date: 11, percent: 12, int: 13, amount: 14,
+  totalLabel: 15, totalMoney: 16, totalInt: 17,
 }
 
+// Fonts follow the template: Century Gothic for the company name, Verdana for everything else.
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="3">
@@ -103,53 +104,43 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <numFmt numFmtId="165" formatCode="mmm d, yyyy"/>
 <numFmt numFmtId="166" formatCode="0&quot;%&quot;"/>
 </numFmts>
-<fonts count="8">
-<font><sz val="11"/><color rgb="FF17201B"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="18"/><color rgb="FF1F3D1B"/><name val="Cambria"/><family val="1"/></font>
-<font><sz val="10"/><color rgb="FF5D665F"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="11"/><color rgb="FF17201B"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="10"/><color rgb="FF2F6529"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="10"/><color rgb="FFA50000"/><name val="Calibri"/><family val="2"/></font>
-<font><b/><sz val="10"/><color rgb="FF5D665F"/><name val="Calibri"/><family val="2"/></font>
+<fonts count="5">
+<font><sz val="10"/><color rgb="FF000000"/><name val="Verdana"/><family val="2"/></font>
+<font><sz val="20"/><color rgb="FF000000"/><name val="Century Gothic"/><family val="2"/></font>
+<font><sz val="8"/><color rgb="FF000000"/><name val="Verdana"/><family val="2"/></font>
+<font><sz val="22"/><color rgb="FF000000"/><name val="Verdana"/><family val="2"/></font>
+<font><b/><sz val="10"/><color rgb="FF000000"/><name val="Verdana"/><family val="2"/></font>
 </fonts>
-<fills count="8">
+<fills count="3">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FF1F3D1B"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFF5F3EE"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFEDF3EB"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFDEE9DA"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFFDEBEB"/><bgColor indexed="64"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFF1EFE9"/><bgColor indexed="64"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill>
 </fills>
 <borders count="3">
 <border><left/><right/><top/><bottom/><diagonal/></border>
-<border><left/><right/><top/><bottom style="thin"><color rgb="FFE5E1D8"/></bottom><diagonal/></border>
-<border><left/><right/><top style="medium"><color rgb="FF1F3D1B"/></top><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>
+<border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="20">
+<cellXfs count="18">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="bottom"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center"/></xf>
-<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
-<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="bottom"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
 <xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
 <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>
 <xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
 <xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
-<xf numFmtId="0" fontId="4" fillId="3" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
-<xf numFmtId="164" fontId="4" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
-<xf numFmtId="3" fontId="4" fillId="3" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
-<xf numFmtId="0" fontId="5" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="7" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="4" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
+<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" indent="1"/></xf>
+<xf numFmtId="164" fontId="4" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
+<xf numFmtId="3" fontId="4" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" indent="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`
@@ -177,7 +168,7 @@ export function excelDate(value) {
   return (Date.UTC(y, m - 1, d) - EXCEL_EPOCH) / 86400000
 }
 
-const TYPE_STYLE = { text: S.text, strong: S.strong, money: S.money, date: S.date, percent: S.percent, int: S.int, amount: S.amount }
+const TYPE_STYLE = { text: S.text, strong: S.strong, money: S.money, date: S.date, percent: S.percent, int: S.int, amount: S.amount, status: S.text }
 const NUMERIC = new Set(['money', 'percent', 'int', 'amount'])
 
 function cell(ref, value, style) {
@@ -186,30 +177,82 @@ function cell(ref, value, style) {
   return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`
 }
 
+// A cell of 8 pt Verdana runs: [text, extra run properties].
+const DETAIL_FONT = '<sz val="8"/><rFont val="Verdana"/><family val="2"/>'
+function richCell(ref, runs) {
+  const xml = runs.map(([text, props = '<color rgb="FF000000"/>']) =>
+    `<r><rPr>${props}${DETAIL_FONT}</rPr><t xml:space="preserve">${esc(text)}</t></r>`).join('')
+  return `<c r="${ref}" s="${S.details}" t="inlineStr"><is>${xml}</is></c>`
+}
+
+/* ---------- letterhead ---------- */
+
+const LOGO_PT = { width: 84.5, height: 63.75 } // the template's logo size
+const EMU_PER_PT = 12700
+const columnPixels = width => Math.trunc(width * 7 + 5) // Excel's width-in-characters to pixels at 100%
+
+/**
+ * Places the letterhead like the statement's: logo, then the company block, centred over the
+ * table. Returns the column the company text starts in and the logo's left edge in points.
+ */
+function letterheadPlacement(widths) {
+  const starts = []
+  let total = 0
+  for (const width of widths) { starts.push(total); total += columnPixels(width) }
+  const logoPx = Math.round(LOGO_PT.width * 4 / 3)
+  const blockPx = logoPx + 10 + 330
+  const wanted = Math.max(0, (total - blockPx) / 2) + logoPx + 10
+  let column = starts.findIndex(start => start >= wanted)
+  if (column < 0) column = Math.max(0, starts.findIndex(start => start >= logoPx + 10))
+  if (column < 0) column = 0
+  const logoLeftPx = Math.max(2, starts[column] - logoPx - 10)
+  return { column, logoLeftPt: logoLeftPx * 0.75 }
+}
+
+function drawingXml(leftPt) {
+  const emu = pt => Math.round(pt * EMU_PER_PT)
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<xdr:absoluteAnchor><xdr:pos x="${emu(leftPt)}" y="${emu(4)}"/><xdr:ext cx="${emu(LOGO_PT.width)}" cy="${emu(LOGO_PT.height)}"/>
+<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="EACOMM logo" descr="EACOMM Corporation logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>
+<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>
+<xdr:spPr><a:xfrm><a:off x="${emu(leftPt)}" y="${emu(4)}"/><a:ext cx="${emu(LOGO_PT.width)}" cy="${emu(LOGO_PT.height)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>
+<xdr:clientData/></xdr:absoluteAnchor>
+</xdr:wsDr>`
+}
+
 /**
  * columns: [{ header, width, type: 'text'|'strong'|'money'|'amount'|'date'|'percent'|'int'|'status', total?: 'sum'|'count' }]
  * ('money' is PHP with the ₱ sign; 'amount' is a plain 2-decimal number for any currency)
  * rows: arrays of raw values (numbers for money/percent/int, date input for date)
- * tone: (value) => 'positive'|'complete'|'alert'|'neutral', used for 'status' columns
+ * logo: the letterhead logo as PNG bytes (optional)
  */
-export function buildReport({ sheetName, title, subtitle, columns, rows, tone = () => 'neutral', totalLabel = 'Total' }) {
+export function buildReport({ sheetName, title, subtitle, generated, columns, rows, totalLabel = 'Total', logo }) {
   const last = colName(columns.length - 1)
-  const headRow = 4
+  const headRow = 10
   const firstData = headRow + 1
   const lastData = headRow + rows.length
   const xml = []
 
-  xml.push(`<row r="1" ht="30" customHeight="1">${cell('A1', title, S.title)}</row>`)
-  xml.push(`<row r="2" ht="18" customHeight="1">${cell('A2', subtitle, S.subtitle)}</row>`)
-  xml.push(`<row r="${headRow}" ht="26" customHeight="1">${columns.map((col, i) =>
-    cell(`${colName(i)}${headRow}`, col.header, NUMERIC.has(col.type) ? S.headNum : col.type === 'status' ? S.headCenter : S.head)).join('')}</row>`)
+  // Rows 1–5: the letterhead. Row 7: the title over a rule. Rows 8–9: summary and date.
+  const { column: textColumn, logoLeftPt } = letterheadPlacement(columns.map(col => col.width ?? 16))
+  const at = row => `${colName(textColumn)}${row}`
+  xml.push(`<row r="1" ht="26" customHeight="1">${cell(at(1), COMPANY.name, S.company)}</row>`)
+  xml.push(`<row r="2" ht="12" customHeight="1">${richCell(at(2), [[COMPANY.floor], ['th', '<vertAlign val="superscript"/><color rgb="FF000000"/>'], [COMPANY.addressAfterFloor]])}</row>`)
+  xml.push(`<row r="3" ht="12" customHeight="1">${richCell(at(3), [[COMPANY.address]])}</row>`)
+  xml.push(`<row r="4" ht="12" customHeight="1">${richCell(at(4), [[COMPANY.phone], [COMPANY.email, '<u/><color rgb="FF467886"/>']])}</row>`)
+  xml.push(`<row r="5" ht="12" customHeight="1">${richCell(at(5), [[COMPANY.tin]])}</row>`)
+  xml.push(`<row r="7" ht="30" customHeight="1">${columns.map((_, i) => cell(`${colName(i)}7`, i === 0 ? String(title).toUpperCase() : '', i === 0 ? S.title : S.titleRule)).join('')}</row>`)
+  xml.push(`<row r="8" ht="16" customHeight="1">${cell('A8', subtitle, S.subtitle)}</row>`)
+  if (generated) xml.push(`<row r="9" ht="16" customHeight="1">${cell('A9', `Date Generated: ${generated}`, S.subtitle)}</row>`)
+  xml.push(`<row r="${headRow}" ht="20" customHeight="1">${columns.map((col, i) =>
+    cell(`${colName(i)}${headRow}`, col.header, NUMERIC.has(col.type) ? S.headNum : S.head)).join('')}</row>`)
 
   rows.forEach((row, r) => {
     const n = firstData + r
-    xml.push(`<row r="${n}" ht="22" customHeight="1">${columns.map((col, i) => {
+    xml.push(`<row r="${n}" ht="20" customHeight="1">${columns.map((col, i) => {
       const ref = `${colName(i)}${n}`
       const raw = row[i]
-      if (col.type === 'status') return cell(ref, raw, S[tone(raw)] ?? S.neutral)
       if (col.type === 'date') return cell(ref, excelDate(raw), S.date)
       if (NUMERIC.has(col.type)) {
         const number = raw === '' || raw == null ? null : Number(raw)
@@ -222,7 +265,7 @@ export function buildReport({ sheetName, title, subtitle, columns, rows, tone = 
   const hasTotals = rows.length > 0 && columns.some(col => col.total)
   if (hasTotals) {
     const n = lastData + 1
-    xml.push(`<row r="${n}" ht="24" customHeight="1">${columns.map((col, i) => {
+    xml.push(`<row r="${n}" ht="20" customHeight="1">${columns.map((col, i) => {
       const ref = `${colName(i)}${n}`
       const range = `${colName(i)}${firstData}:${colName(i)}${lastData}`
       if (col.total === 'sum') {
@@ -239,15 +282,15 @@ export function buildReport({ sheetName, title, subtitle, columns, rows, tone = 
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
 <dimension ref="A1:${last}${lastData + (hasTotals ? 1 : 0)}"/>
-<sheetViews><sheetView workbookViewId="0" showGridLines="0" zoomScale="110" zoomScaleNormal="110"><pane ySplit="${headRow}" topLeftCell="A${firstData}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${firstData}" sqref="A${firstData}"/></sheetView></sheetViews>
+<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${headRow}" topLeftCell="A${firstData}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${firstData}" sqref="A${firstData}"/></sheetView></sheetViews>
 <sheetFormatPr defaultRowHeight="15"/>
 <cols>${columns.map((col, i) => `<col min="${i + 1}" max="${i + 1}" width="${col.width ?? 16}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${xml.join('')}</sheetData>
 ${rows.length ? `<autoFilter ref="${filterRef}"/>` : ''}
-<mergeCells count="2"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/></mergeCells>
-<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>
+<pageMargins left="0.5" right="0.5" top="0.4" bottom="0.6" header="0.3" footer="0.3"/>
 <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
-<headerFooter><oddFooter>&amp;L${esc(title)}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter>
+<headerFooter><oddFooter>&amp;L&amp;"Verdana,Regular"&amp;8${esc(COMPANY.name)} · ${esc(title)}&amp;R&amp;"Verdana,Regular"&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>
+${logo ? '<drawing r:id="rId1"/>' : ''}
 </worksheet>`
 
   const safeSheet = esc(String(sheetName).replace(/[\\/?*[\]:]/g, ' ').slice(0, 31))
@@ -257,14 +300,25 @@ ${rows.length ? `<autoFilter ref="${filterRef}"/>` : ''}
 ${rows.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${safeSheet}'!$A$${headRow}:$${last}$${lastData}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${safeSheet}'!$${headRow}:$${headRow}</definedName></definedNames>` : ''}
 </workbook>`
 
+  const logoParts = logo ? [
+    ['xl/worksheets/_rels/sheet1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`],
+    ['xl/drawings/drawing1.xml', drawingXml(logoLeftPt)],
+    ['xl/drawings/_rels/drawing1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.png"/></Relationships>`],
+    ['xl/media/logo.png', logo],
+  ] : []
+
   return zip([
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
+<Default Extension="png" ContentType="image/png"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+${logo ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''}
 </Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -273,5 +327,6 @@ ${rows.length ? `<definedNames><definedName name="_xlnm._FilterDatabase" localSh
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/worksheets/sheet1.xml', sheet],
     ['xl/styles.xml', STYLES],
+    ...logoParts,
   ])
 }

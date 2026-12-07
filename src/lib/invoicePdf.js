@@ -4,6 +4,7 @@ import { currencyOf, formatCode, toPhp } from './currency.js'
 import { addressFieldsOf } from './address.js'
 import { longDate, statementItems, termWords, daysBetween, DEFAULT_TERM_DAYS } from './statements.js'
 import { WORDMARK } from './wordmark.js'
+import { COMPANY, LOGO_FILE } from './company.js'
 
 /** Draws the company name in Century Gothic (stored as outlines) with its baseline at y. */
 function drawWordmark(pdf, x, y, size) {
@@ -21,22 +22,7 @@ function drawWordmark(pdf, x, y, size) {
 
 const amountFormatter = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const pesoValue = value => ({ peso: Number(value ?? 0) })
-const pesoLabel = amount => 'P' + amountFormatter.format(Number(amount ?? 0))
-
-// jsPDF's built-in fonts have no ₱ glyph, so the sign is drawn: a P with two short bars.
-function drawPeso(pdf, amount, x, y, align = 'left') {
-  const label = pesoLabel(amount)
-  const size = pdf.getFontSize()
-  const start = align === 'right' ? x - pdf.getTextWidth(label) : x
-  pdf.text(label, start, y)
-  const pWidth = pdf.getTextWidth('P')
-  const previousWidth = pdf.getLineWidth()
-  pdf.setDrawColor(pdf.getTextColor()).setLineWidth(size * 0.06)
-  for (const height of [0.6, 0.45]) pdf.line(start - size * 0.07, y - size * height, start + pWidth * 0.95, y - size * height)
-  pdf.setLineWidth(previousWidth)
-}
-const ascii = value => String(value ?? '').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?')
-const green = [31, 61, 27]
+const pesoLabel = amount => '₱' + amountFormatter.format(Number(amount ?? 0))
 
 /* ---------- Billing statement (the company template, 2027billingstatement.docx) ---------- */
 
@@ -44,16 +30,6 @@ const green = [31, 61, 27]
 // The template is set in Verdana; the PDF uses DejaVu Sans, a free font of the same design
 // family (Verdana's license does not allow putting the font file on a public website).
 
-const COMPANY = {
-  name: 'EACOMM Corporation',
-  addressAfterFloor: ' Floor CyberOne Bldg. Eastwood Cyberpark',
-  address: 'Bagumbayan, Quezon City, Philippines 1110',
-  phone: 'Tel. (632) 8912 6745 / 7217 0372 Email: ',
-  email: 'admin@eacomm.com',
-  tin: 'TIN: 213-609-581-000',
-  signatory: ['Maribel Villanueva', 'Administrative Director', 'EACOMM Corporation'],
-  bank: { account: 'EACOMM Corporation', number: '504-7-50450515-0', bank: 'Metrobank – Eastwood City branch', swift: 'MBTCPHMM' },
-}
 
 const FONT = 'DejaVuSans'
 const FONT_FILES = { normal: 'DejaVuSans.ttf', bold: 'DejaVuSans-Bold.ttf', italic: 'DejaVuSans-Oblique.ttf', bolditalic: 'DejaVuSans-BoldOblique.ttf' }
@@ -77,9 +53,41 @@ let statementAssets
 function loadStatementAssets() {
   statementAssets ??= Promise.all([
     Promise.all(Object.entries(FONT_FILES).map(async ([style, file]) => [style, file, await loadPublic(`fonts/${file}`, 'base64')])),
-    loadPublic('statement-logo.png').catch(() => null),
+    loadPublic(LOGO_FILE).catch(() => null),
   ]).catch(error => { statementAssets = undefined; throw error })
   return statementAssets
+}
+
+/**
+ * The company letterhead from the template: logo, then the Century Gothic name and the
+ * 8 pt address block. shift moves it sideways (0 = the statement's Letter page).
+ */
+function drawLetterhead(pdf, logo, shift = 0) {
+  if (logo) pdf.addImage(logo, 'PNG', 212.8 + shift, 28.95, 84.5, 63.75)
+  const textLeft = 306.4 + shift
+  pdf.setTextColor(0).setDrawColor(0)
+  drawWordmark(pdf, textLeft, 41.5, 20)
+  pdf.setFont(FONT, 'normal').setFontSize(8)
+  pdf.text(COMPANY.floor, textLeft, 57.7)
+  const eleven = pdf.getTextWidth(COMPANY.floor)
+  pdf.setFontSize(5).text('th', textLeft + eleven, 54.7)
+  const th = pdf.getTextWidth('th')
+  pdf.setFontSize(8).text(COMPANY.addressAfterFloor, textLeft + eleven + th, 57.7)
+  pdf.text(COMPANY.address, textLeft, 69.0)
+  pdf.text(COMPANY.phone, textLeft, 80.3)
+  const emailX = textLeft + pdf.getTextWidth(COMPANY.phone)
+  pdf.setTextColor(70, 120, 134).text(COMPANY.email, emailX, 80.3)
+  pdf.setDrawColor(70, 120, 134).setLineWidth(0.4).line(emailX, 81.4, emailX + pdf.getTextWidth(COMPANY.email), 81.4)
+  pdf.setTextColor(0).setDrawColor(0)
+  pdf.text(COMPANY.tin, textLeft, 91.7)
+}
+
+/** A jsPDF document with the template's fonts registered. */
+async function templatePdf(options) {
+  const [fonts, logo] = await loadStatementAssets()
+  const pdf = new jsPDF({ unit: 'pt', ...options })
+  for (const [style, file, data] of fonts) { pdf.addFileToVFS(file, data); pdf.addFont(file, FONT, style) }
+  return { pdf, logo }
 }
 
 /**
@@ -109,9 +117,7 @@ function flow(pdf, parts, x, y, maxWidth, lineHeight) {
  * for an open bill.
  */
 export async function buildStatementPdf(statement, status = statement.status) {
-  const [fonts, logo] = await loadStatementAssets()
-  const pdf = new jsPDF({ unit: 'pt', format: 'letter' })
-  for (const [style, file, data] of fonts) { pdf.addFileToVFS(file, data); pdf.addFont(file, FONT, style) }
+  const { pdf, logo } = await templatePdf({ format: 'letter' })
 
   const width = pdf.internal.pageSize.getWidth()
   const left = 42.6
@@ -127,22 +133,8 @@ export async function buildStatementPdf(statement, status = statement.status) {
   pdf.setTextColor(0).setDrawColor(0).setLineWidth(0.5)
 
   // Letterhead: logo, then the company block (Century Gothic name, 8 pt details).
-  if (logo) pdf.addImage(logo, 'PNG', 212.8, 28.95, 84.5, 63.75)
-  const textLeft = 306.4
-  drawWordmark(pdf, textLeft, 41.5, 20)
-  pdf.setFont(FONT, 'normal').setFontSize(8)
-  pdf.text('11', textLeft, 57.7)
-  const eleven = pdf.getTextWidth('11')
-  pdf.setFontSize(5).text('th', textLeft + eleven, 54.7)
-  const th = pdf.getTextWidth('th')
-  pdf.setFontSize(8).text(COMPANY.addressAfterFloor, textLeft + eleven + th, 57.7)
-  pdf.text(COMPANY.address, textLeft, 69.0)
-  pdf.text(COMPANY.phone, textLeft, 80.3)
-  const emailX = textLeft + pdf.getTextWidth(COMPANY.phone)
-  pdf.setTextColor(70, 120, 134).text(COMPANY.email, emailX, 80.3)
-  pdf.setDrawColor(70, 120, 134).setLineWidth(0.4).line(emailX, 81.4, emailX + pdf.getTextWidth(COMPANY.email), 81.4)
-  pdf.setTextColor(0).setDrawColor(0)
-  pdf.text(COMPANY.tin, textLeft, 91.7)
+  drawLetterhead(pdf, logo)
+  pdf.setFont(FONT, 'normal')
 
   // Title with one continuous rule, then statement number and date issued.
   pdf.setFontSize(22).text('BILLING STATEMENT', left, 124.9)
@@ -257,101 +249,97 @@ export async function downloadStatementPdf(statement, status) {
   pdf.save(`Billing-Statement-${statement.invoice_number || 'draft'}.pdf`)
 }
 
-/* ---------- Report PDFs ---------- */
+/* ---------- Report PDFs (same letterhead, font, and table style as the statement) ---------- */
 
-function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
-  const pdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' })
+// Characters the bundled DejaVu Sans subset can draw; anything else prints as "?".
+const printable = value => String(value ?? '').replace(/[^\x20-\x7E\u00A0-\u00FF₱–—•‘’“”…€]/g, '?')
+const reportDate = () => new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' })
+
+async function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
+  const { pdf, logo } = await templatePdf({ format: 'a4', orientation: 'landscape' })
   const width = pdf.internal.pageSize.getWidth()
   const height = pdf.internal.pageSize.getHeight()
-  const margin = 36
-  const tableWidth = width - margin * 2
-  const tableTop = 103
-  const tableHeaderHeight = 27
-  const pageBottom = height - 44
-  const textSize = 9.5
-  const lineHeight = 13
-  const cellPadding = 8
-  const linesPerPage = Math.floor((pageBottom - tableTop - tableHeaderHeight - 2 * cellPadding) / lineHeight)
-  let left = margin
+  const left = 42.6
+  const right = width - 42.6
+  const pad = 5.6
+  const textSize = 9
+  const lineHeight = 11.6
+  const headerHeight = 15
+  const pageBottom = height - 42
+  let x = left
   const columns = columnLayout.map(([label, fixedWidth, align = 'left']) => {
-    const columnWidth = fixedWidth ?? width - margin - left
-    const x = align === 'right' ? left + columnWidth - cellPadding : left + cellPadding
-    left += columnWidth
-    return { label, width: columnWidth, align, x }
+    const columnWidth = fixedWidth ?? right - x
+    const column = { label, left: x, width: columnWidth, align, x: align === 'right' ? x + columnWidth - pad : x + pad }
+    x += columnWidth
+    return column
   })
 
-  function drawPageHeader() {
-    pdf.setFillColor(...green).rect(0, 0, width, 7, 'F')
-    pdf.setFont('helvetica', 'bold').setFontSize(24).setTextColor(...green)
-    pdf.text(title, margin, 53)
-    pdf.setFontSize(12).text('EACOMM Corporation', width - margin, 51, { align: 'right' })
-    pdf.setFont('helvetica', 'normal').setFontSize(10).setTextColor(85)
-    pdf.text(summary, margin, 75)
-
-    pdf.setFillColor(...green).rect(margin, tableTop, tableWidth, tableHeaderHeight, 'F')
-    pdf.setFont('helvetica', 'bold').setFontSize(textSize).setTextColor(255)
-    for (const { label, x, align } of columns) {
-      pdf.text(label, x, tableTop + 17, { align })
+  // Grey header row with 0.5 pt borders, as in the statement's item table.
+  function tableHeader(top) {
+    pdf.setLineWidth(0.5).setDrawColor(0).setFillColor(217, 217, 217)
+    pdf.rect(left, top, right - left, headerHeight, 'FD')
+    pdf.setFont(FONT, 'bold').setFontSize(textSize).setTextColor(0)
+    for (const column of columns) {
+      if (column.left > left) pdf.line(column.left, top, column.left, top + headerHeight)
+      pdf.text(column.label, column.x, top + 10.8, { align: column.align })
     }
-    pdf.setFont('helvetica', 'normal').setFontSize(textSize).setTextColor(22, 35, 28)
-    return tableTop + tableHeaderHeight
+    pdf.setFont(FONT, 'normal')
+    return top + headerHeight
   }
 
-  pdf.setProperties({ title: `EACOMM ${title.toLowerCase()}` })
-  let y = drawPageHeader()
+  pdf.setProperties({ title: `EACOMM ${title.toLowerCase()}`, author: COMPANY.name })
+  drawLetterhead(pdf, logo, (width - 612) / 2)
+  pdf.setFont(FONT, 'normal').setFontSize(22).setTextColor(0)
+  pdf.text(title.toUpperCase(), left, 124.9)
+  pdf.setLineWidth(1.32).line(left, 128.2, right, 128.2)
+  pdf.setFontSize(10)
+  pdf.text(printable(summary), left, 143.8)
+  pdf.text(`Date Generated: ${reportDate()}`, left, 157.9)
+  let y = tableHeader(172)
   if (!rows.length) {
-    pdf.text(empty, margin + cellPadding, y + 23)
+    pdf.setLineWidth(0.5).rect(left, y, right - left, 22)
+    pdf.setFont(FONT, 'italic').setFontSize(textSize).text(empty, left + pad, y + 14)
   }
 
-  for (const [index, values] of rows.entries()) {
-    const cellLines = columns.map((column, columnIndex) => {
-      const raw = values[columnIndex]
-      if (raw && typeof raw === 'object' && 'peso' in raw) return [raw]
-      if (raw && typeof raw === 'object' && 'code' in raw) return [ascii(raw.code)]
+  for (const values of rows) {
+    pdf.setFont(FONT, 'normal').setFontSize(textSize)
+    const cellLines = columns.map((column, i) => {
+      const raw = values[i]
+      if (raw && typeof raw === 'object' && 'peso' in raw) return [pesoLabel(raw.peso)]
+      if (raw && typeof raw === 'object' && 'code' in raw) return [printable(raw.code)]
       const value = String(raw ?? '').replace(/\s+/g, ' ').trim()
-      return pdf.splitTextToSize(ascii(value || '-'), column.width - 2 * cellPadding)
+      return pdf.splitTextToSize(printable(value || '-'), column.width - 2 * pad)
     })
-    const rowLines = Math.max(...cellLines.map(lines => lines.length))
-
-    for (let offset = 0; offset < rowLines; offset += linesPerPage) {
-      const lineCount = Math.min(rowLines - offset, linesPerPage)
-      const rowHeight = lineCount * lineHeight + 2 * cellPadding
-      if (y + rowHeight > pageBottom) {
-        pdf.addPage()
-        y = drawPageHeader()
-      }
-      if (index % 2 === 1) {
-        pdf.setFillColor(241, 244, 238).rect(margin, y, tableWidth, rowHeight, 'F')
-      }
-      for (const [columnIndex, { x, align }] of columns.entries()) {
-        const lines = cellLines[columnIndex].slice(offset, offset + lineCount)
-        if (lines[0] && typeof lines[0] === 'object') drawPeso(pdf, lines[0].peso, x, y + cellPadding + textSize, align)
-        else pdf.text(lines, x, y + cellPadding + textSize, { align, lineHeightFactor: lineHeight / textSize })
-      }
-      y += rowHeight
-      pdf.setDrawColor(225, 229, 222).line(margin, y, width - margin, y)
+    const rowHeight = Math.max(...cellLines.map(lines => lines.length)) * lineHeight + 2 * pad - 2
+    if (y + rowHeight > pageBottom) { pdf.addPage(); y = tableHeader(42) }
+    pdf.setLineWidth(0.5).setDrawColor(0).rect(left, y, right - left, rowHeight)
+    for (const [i, column] of columns.entries()) {
+      if (column.left > left) pdf.line(column.left, y, column.left, y + rowHeight)
+      pdf.text(cellLines[i], column.x, y + pad + 7.4, { align: column.align, lineHeightFactor: lineHeight / textSize })
     }
+    y += rowHeight
   }
 
   const pageCount = pdf.getNumberOfPages()
   for (let page = 1; page <= pageCount; page++) {
-    pdf.setPage(page).setFontSize(9).setTextColor(85)
-    pdf.text(`Page ${page} of ${pageCount}`, width - margin, height - 23, { align: 'right' })
+    pdf.setPage(page).setFont(FONT, 'normal').setFontSize(8).setTextColor(0)
+    pdf.text(`${COMPANY.name} · ${title}`, left, height - 22)
+    pdf.text(`Page ${page} of ${pageCount}`, right, height - 22, { align: 'right' })
   }
   return pdf
 }
 
 const amountCell = (value, currency) => (currency === 'USD' ? { code: formatCode(value, 'USD') } : pesoValue(value))
-const rateSummary = (rate, records) => (records.some(record => currencyOf(record) === 'USD') ? ` · USD at P${Number(rate).toFixed(2)} per US$1` : '')
+const rateSummary = (rate, records) => (records.some(record => currencyOf(record) === 'USD') ? ` · USD at ₱${Number(rate).toFixed(2)} per US$1` : '')
 
 export function buildInvoicesPdf(statements, { filter = 'All', statusFor = statement => statement.status, rate } = {}) {
   const count = `${statements.length} ${statements.length === 1 ? 'billing statement' : 'billing statements'}`
   return buildReportPdf({
     title: 'Billing statements',
-    summary: `${filter === 'All' ? 'All statuses' : ascii(filter)} · ${count}${rateSummary(rate, statements)}`,
+    summary: `${filter === 'All' ? 'All statuses' : filter} · ${count}${rateSummary(rate, statements)}`,
     empty: filter === 'All' ? 'No billing statements to export.' : 'No billing statements match this filter.',
     columnLayout: [
-      ['Statement no.', 84], ['Client', 120], ['Project', 132], ['Issued', 66], ['Due', 66],
+      ['Statement no.', 84], ['Client', 116], ['Project', 124], ['Issued', 74], ['Due', 74],
       ['Amount', 96, 'right'], ['In PHP', 90, 'right'], ['Status'],
     ],
     rows: statements.map(statement => {
@@ -360,15 +348,15 @@ export function buildInvoicesPdf(statements, { filter = 'All', statusFor = state
       const php = Number.isFinite(statement.amount_php) ? statement.amount_php : toPhp(amount, currency, rate)
       return [
         statement.invoice_number, statement.client_name, statement.deal_title ?? statement.project,
-        formatDate(statement.issue_date).replace('—', '-'), formatDate(statement.due_date).replace('—', '-'),
+        formatDate(statement.issue_date), formatDate(statement.due_date),
         amountCell(amount, currency), pesoValue(php), statusFor(statement),
       ]
     }),
   })
 }
 
-export function downloadInvoicesPdf(statements, options) {
-  buildInvoicesPdf(statements, options).save('eacomm-billing-statements.pdf')
+export async function downloadInvoicesPdf(statements, options) {
+  ;(await buildInvoicesPdf(statements, options)).save('eacomm-billing-statements.pdf')
 }
 
 export function buildDealsPdf(deals, rate) {
@@ -390,6 +378,6 @@ export function buildDealsPdf(deals, rate) {
   })
 }
 
-export function downloadDealsPdf(deals, rate) {
-  buildDealsPdf(deals, rate).save('eacomm-sales-report.pdf')
+export async function downloadDealsPdf(deals, rate) {
+  ;(await buildDealsPdf(deals, rate)).save('eacomm-sales-report.pdf')
 }

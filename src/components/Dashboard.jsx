@@ -26,6 +26,7 @@ import { EDITABLE_STATUSES, changeMilestoneStatus, createSchedule } from '../ser
 import { subscribeToWorkspace } from '../services/workspace.js'
 import { dealsReport, invoicesReport, reportCsv } from '../lib/reports.js'
 import { buildReport } from '../lib/xlsx.js'
+import { LOGO_FILE } from '../lib/company.js'
 import { contactSearchText, contactsOf } from '../lib/contacts.js'
 import { setArchived } from '../services/archive.js'
 import { PageHeader, EmptyState, SkeletonRows, SkeletonBlock, SplitBar, DueChip, InitialsBadge, ConfirmDialog, Pager, Money, StatusPill, SortTh } from './ui.jsx'
@@ -679,9 +680,11 @@ export default function Dashboard({profile,onLogout}){
  const invoicesDefinition = () => invoicesReport(shownInvoices, { statusFor: invoiceStatus, filter: invoiceFilter, rate })
  const dealsDefinition = () => dealsReport(visibleDeals, deal => accountLabel(deal.assignee_name), rate)
 
- function exportExcel(definition) {
+ async function exportExcel(definition) {
   try {
-   downloadBlob(buildReport(definition), definition.filename + '.xlsx')
+   // The letterhead logo; the file still exports without it if it cannot be loaded.
+   const logo = await fetch(`${import.meta.env.BASE_URL}${LOGO_FILE}`).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && new Uint8Array(b)).catch(() => null)
+   downloadBlob(buildReport({ ...definition, logo }), definition.filename + '.xlsx')
   } catch (error) {
    warn('Could not create the Excel file: ' + error.message)
   }
@@ -693,7 +696,7 @@ export default function Dashboard({profile,onLogout}){
  async function exportInvoicesPdf() {
   try {
    const { downloadInvoicesPdf } = await import('../lib/invoicePdf.js')
-   downloadInvoicesPdf(shownInvoices, { filter: invoiceFilter, statusFor: invoiceStatus, rate })
+   await downloadInvoicesPdf(shownInvoices, { filter: invoiceFilter, statusFor: invoiceStatus, rate })
   } catch (error) {
    warn('Could not export the PDF: ' + error.message)
   }
@@ -705,7 +708,7 @@ export default function Dashboard({profile,onLogout}){
  async function exportDealsPdf() {
   try {
    const { downloadDealsPdf } = await import('../lib/invoicePdf.js')
-   downloadDealsPdf(visibleDeals, rate)
+   await downloadDealsPdf(visibleDeals, rate)
   } catch (error) {
    warn('Could not export the PDF: ' + error.message)
   }
