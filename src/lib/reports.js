@@ -7,8 +7,6 @@ import { invoiceAmount, manilaToday } from './format.js'
 import { currencyOf, toPhp } from './currency.js'
 
 const STAGE_ORDER = ['Lead', 'Qualified', 'Proposal Sent', 'Closed Won', 'Closed Lost']
-const STAGE_TONE = { Lead: 'neutral', Qualified: 'positive', 'Proposal Sent': 'positive', 'Closed Won': 'complete', 'Closed Lost': 'alert' }
-const STATEMENT_TONE = { Issued: 'positive', Paid: 'complete', Delayed: 'alert', Cancelled: 'neutral' }
 
 const number = value => (Number.isFinite(Number(value)) ? Number(value) : 0)
 const generatedOn = () => new Date().toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' })
@@ -40,8 +38,9 @@ export function dealsReport(deals, ownerFor, rate) {
   return {
     filename: `eacomm-sales-report-${manilaToday()}`,
     sheetName: 'Sales report',
-    title: 'EACOMM CRM · Sales Report',
-    subtitle: `Generated ${generatedOn()} · ${plural(rows.length, 'deal')}${rateLine(rate, deals)}`,
+    title: 'Sales Pipeline Report',
+    subtitle: `${plural(rows.length, 'deal')}${rateLine(rate, deals)}`,
+    generated: generatedOn(),
     totalLabel: 'Total',
     columns: [
       { header: 'Deal', width: 34, type: 'strong' },
@@ -49,14 +48,13 @@ export function dealsReport(deals, ownerFor, rate) {
       { header: 'Stage', width: 16, type: 'status' },
       { header: 'Owner', width: 20, type: 'text' },
       { header: 'Probability', width: 13, type: 'percent' },
-      { header: 'Currency', width: 11, type: 'text' },
+      { header: 'Currency', width: 13, type: 'text' },
       { header: 'Value', width: 17, type: 'amount' },
       { header: 'Value in PHP', width: 18, type: 'money', total: 'sum' },
       { header: 'Weighted (PHP)', width: 18, type: 'money', total: 'sum' },
       { header: 'Expected close', width: 17, type: 'date' },
     ],
     rows,
-    tone: stage => STAGE_TONE[stage] ?? 'neutral',
   }
 }
 
@@ -83,8 +81,9 @@ export function invoicesReport(statements, { statusFor, filter = 'All', rate }) 
   return {
     filename: `eacomm-billing-statements-${manilaToday()}`,
     sheetName: 'Billing statements',
-    title: 'EACOMM CRM · Billing Statements',
-    subtitle: `Generated ${generatedOn()} · ${plural(rows.length, 'billing statement')} · Status: ${filter}${rateLine(rate, statements)}`,
+    title: 'Billing Statements',
+    subtitle: `${filter === 'All' ? 'All statuses' : `Status: ${filter}`} · ${plural(rows.length, 'billing statement')}${rateLine(rate, statements)}`,
+    generated: generatedOn(),
     totalLabel: 'Total',
     columns: [
       { header: 'Statement no.', width: 16, type: 'strong' },
@@ -94,13 +93,12 @@ export function invoicesReport(statements, { statusFor, filter = 'All', rate }) 
       { header: 'Date issued', width: 15, type: 'date' },
       { header: 'Due date', width: 15, type: 'date' },
       { header: 'Status', width: 13, type: 'status' },
-      { header: 'Currency', width: 11, type: 'text' },
+      { header: 'Currency', width: 13, type: 'text' },
       { header: 'Amount', width: 17, type: 'amount' },
       { header: 'Amount in PHP', width: 18, type: 'money', total: 'sum' },
       { header: 'Payment reference', width: 24, type: 'text' },
     ],
     rows,
-    tone: status => STATEMENT_TONE[status] ?? 'neutral',
   }
 }
 
