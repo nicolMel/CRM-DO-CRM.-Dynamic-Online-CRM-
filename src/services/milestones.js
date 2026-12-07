@@ -14,7 +14,7 @@ export const EDITABLE_STATUSES = ['Pending', 'Ready to Invoice']
  * Saves a deal's whole schedule in one batch, so either every milestone is created or none
  * are. The rows are already checked to total exactly 100% (see lib/milestoneSchedule.js).
  * @param {Deal & { id: string }} deal
- * @param {Array<Pick<Milestone, 'name' | 'description' | 'percentage' | 'amount' | 'due_date' | 'status'>>} rows
+ * @param {Array<Pick<Milestone, 'name' | 'description' | 'percentage' | 'amount' | 'due_date' | 'status'> & { line_items?: Array<{ name: string, amount: number }> }>} rows
  */
 export async function createSchedule(deal, rows) {
   const batch = writeBatch(db)
@@ -32,6 +32,8 @@ export async function createSchedule(deal, rows) {
       currency: currencyOf(deal),
       due_date: row.due_date,
       status: row.status,
+      // Itemized one-time payments keep their items, which print on the billing statement.
+      ...(row.line_items?.length ? { line_items: row.line_items.map(item => ({ name: item.name, amount: item.amount })) } : {}),
       invoice_id: null,
       created_at: serverTimestamp(),
       updated_at: serverTimestamp(),

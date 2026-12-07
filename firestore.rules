@@ -157,6 +157,8 @@ service cloud.firestore {
         && request.resource.data.percentage <= 100
         && validCurrency(request.resource.data)
         && request.resource.data.get('description', '').size() <= 300
+        && request.resource.data.get('line_items', []) is list
+        && request.resource.data.get('line_items', []).size() <= 50
         && dealOf(request.resource.data.deal_id).stage == 'Closed Won'
         && request.resource.data.assigned_to == dealOf(request.resource.data.deal_id).assigned_to
         && (admin() || request.resource.data.assigned_to == request.auth.uid);

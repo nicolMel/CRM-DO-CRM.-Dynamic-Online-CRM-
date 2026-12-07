@@ -132,6 +132,16 @@ test('a new milestone cannot start as Invoiced or Paid, or exceed 100%', async (
   await denied(addDoc(collection(rep, 'milestones'), milestone('won-deal', { percentage: 120 })))
 })
 
+test('an itemized payment may list up to 50 items, and items cannot change afterwards', async () => {
+  const items = count => Array.from({ length: count }, (_, i) => ({ name: `Item ${i + 1}`, amount: 100 }))
+  await allowed(addDoc(collection(rep, 'milestones'), milestone('won-deal', { line_items: items(3) })))
+  await allowed(addDoc(collection(rep, 'milestones'), milestone('won-deal', { line_items: items(50) })))
+  await denied(addDoc(collection(rep, 'milestones'), milestone('won-deal', { line_items: items(51) })))
+  await denied(addDoc(collection(rep, 'milestones'), milestone('won-deal', { line_items: 'Laptop' })))
+  await seed('milestones/m-items', milestone('won-deal', { line_items: items(2) }))
+  await denied(updateDoc(doc(rep, 'milestones/m-items'), { line_items: items(1) }))
+})
+
 test('sales reps cannot mark a milestone Paid', async () => {
   await seed('milestones/m1', milestone('won-deal', { status: 'Ready to Invoice' }))
   await allowed(updateDoc(doc(rep, 'milestones/m1'), { status: 'Pending' }))
