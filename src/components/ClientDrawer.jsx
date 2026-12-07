@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { X, Pencil, Mail, Phone, Star, FileDown } from 'lucide-react'
 import { InitialsBadge, CopyButton, Money, StatusPill } from './ui.jsx'
 import { contactsOf } from '../lib/contacts.js'
-import { addressLines } from '../lib/address.js'
+import { addressText } from '../lib/address.js'
 import { invoiceAmount } from '../lib/format.js'
 
 /**
@@ -18,7 +18,7 @@ export default function ClientDrawer({ client, deals, milestones, statements, fo
   }, [onClose])
 
   const contacts = contactsOf(client)
-  const lines = addressLines(client)
+  const address = addressText(client)
   const open = deals.filter(deal => !['Closed Won', 'Closed Lost'].includes(deal.stage))
   const won = deals.filter(deal => deal.stage === 'Closed Won')
   const paidMilestones = milestones.filter(m => m.status === 'Paid').length
@@ -35,7 +35,10 @@ export default function ClientDrawer({ client, deals, milestones, statements, fo
               <h2 id="client-drawer-title">{client.company_name}</h2>
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close client details"><X size={18} /></button>
+          <div className="drawer-head-actions">
+            <button type="button" className="icon-btn" onClick={onEdit} aria-label="Edit client" title="Edit client"><Pencil size={16} /></button>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close client details" title="Close"><X size={18} /></button>
+          </div>
         </header>
 
         <dl className="drawer-facts">
@@ -43,9 +46,8 @@ export default function ClientDrawer({ client, deals, milestones, statements, fo
           <div><dt>Deals</dt><dd>{open.length} open · {won.length} won</dd></div>
           <div><dt>TIN</dt><dd>{client.tin || '—'}</dd></div>
           <div><dt>Milestones paid</dt><dd>{paidMilestones} of {milestones.length}</dd></div>
-          <div className="span-2"><dt>Address</dt><dd className="address-lines">{lines.length ? lines.map(line => <span key={line}>{line}</span>) : '—'}</dd></div>
+          <div className="span-2"><dt>Address</dt><dd className="address-text">{address || '—'}</dd></div>
         </dl>
-        <button type="button" className="outline drawer-edit" onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Edit client</button>
 
         <section className="drawer-section">
           <header><h3>Contacts</h3><span>{contacts.length} {contacts.length === 1 ? 'person' : 'people'}</span></header>
