@@ -92,6 +92,7 @@ export async function createStatement({ dealId, milestoneIds, dueDate, user }) {
       description: data.description ?? '',
       percentage: Number(data.percentage) || 0,
       amount: data.amount,
+      ...(Array.isArray(data.line_items) && data.line_items.length ? { line_items: data.line_items } : {}),
     }))
 
     transaction.set(counterRef, { prefix, last_sequence: sequence, updated_at: serverTimestamp() })

@@ -177,6 +177,12 @@ export async function buildStatementPdf(statement, status = statement.status) {
     const lines = [[String(item.name || 'Milestone payment').toUpperCase(), 'bold']]
     pdf.setFont(FONT, 'normal')
     for (const line of pdf.splitTextToSize(String(item.description || ''), descRight - left - pad * 2)) if (line.trim()) lines.push([line, 'normal'])
+    // Itemized one-time payment: each item with its price at the right of the description.
+    for (const part of Array.isArray(item.line_items) ? item.line_items : []) {
+      const price = formatCode(part.amount, currency)
+      const wrapped = pdf.splitTextToSize(`• ${part.name || 'Item'}`, descRight - left - pad * 3 - pdf.getTextWidth(price))
+      wrapped.forEach((line, i) => lines.push([i ? `   ${line}` : line, 'normal', i ? '' : price]))
+    }
     lines.push(['', 'normal'])
     const share = Number(item.percentage)
     for (const line of pdf.splitTextToSize(share && projectCost ? `${share}% of Total Project Cost of: ${formatCode(projectCost, currency)}` : 'Milestone payment', descRight - left - pad * 2)) lines.push([line, 'normal'])
@@ -184,7 +190,10 @@ export async function buildStatementPdf(statement, status = statement.status) {
     if (y + rowHeight > pageBottom) { pdf.addPage(); y = header(50) }
     pdf.setLineWidth(0.5).rect(left, y, right - left, rowHeight)
     pdf.line(descRight, y, descRight, y + rowHeight)
-    lines.forEach(([value, style], i) => { if (value) pdf.setFont(FONT, style).text(value, left + pad, y + 10.8 + i * 12.2) })
+    lines.forEach(([value, style, price], i) => {
+      if (value) pdf.setFont(FONT, style).text(value, left + pad, y + 10.8 + i * 12.2)
+      if (price) pdf.setFont(FONT, 'normal').text(price, descRight - pad, y + 10.8 + i * 12.2, { align: 'right' })
+    })
     pdf.setFont(FONT, 'bold')
     const amountLines = pdf.splitTextToSize(formatCode(item.amount, currency), right - descRight - pad * 2)
     const amountTop = y + rowHeight / 2 - ((amountLines.length - 1) * 12.2) / 2 + 3.6

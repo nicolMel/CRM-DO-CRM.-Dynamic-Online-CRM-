@@ -1340,3 +1340,27 @@ body { margin: 0; min-width: 320px; }
   .app-shell .modal:has(.contacts-editor) { width: min(880px, 100%); }
   .app-shell .modal:has(.schedule-form) { width: min(980px, 100%); }
 }
+
+/* Create milestone payments: payment scheme choice, recurring settings, itemized payment. */
+.app-shell .scheme-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.app-shell .scheme-switch button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.app-shell .scheme-switch button small { color: var(--muted); font-size: var(--text-caption, 12px); line-height: 1.35; }
+.app-shell .scheme-switch button[aria-checked="true"] { border-color: var(--green); background: var(--green-tint); box-shadow: inset 0 0 0 1px var(--green); }
+.app-shell .recurring-settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; }
+.app-shell .recurring-settings .field { margin: 0; }
+.app-shell .recurring-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--text-detail); }
+.app-shell .itemized-payment { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--paper); }
+.app-shell .itemized-payment .field { margin: 0; }
+.app-shell .itemized-head { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+.app-shell .line-items { display: grid; gap: 6px; }
+.app-shell .line-item { display: grid; grid-template-columns: minmax(0, 1fr) 150px 36px; gap: 8px; align-items: center; }
+.app-shell .line-item input { width: 100%; min-height: 34px; padding: 6px 10px; border: 1px solid var(--panel-line); border-radius: 8px; background: #fff; font: inherit; }
+.app-shell .line-item [aria-invalid="true"] { border-color: var(--red); background: var(--red-tint); }
+.app-shell .line-item-head { color: var(--muted); font-size: 12px; font-weight: 600; }
+.app-shell .line-item-total { padding-top: 6px; border-top: 1px solid var(--panel-line); font-weight: 700; }
+.app-shell .line-item-total .num { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
+.app-shell .milestone-items { display: block; max-width: 340px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) {
+  .app-shell .scheme-switch, .app-shell .recurring-settings, .app-shell .itemized-head { grid-template-columns: 1fr; }
+  .app-shell .line-item { grid-template-columns: minmax(0, 1fr) 110px 36px; }
+}
