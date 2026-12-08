@@ -1364,3 +1364,56 @@ body { margin: 0; min-width: 320px; }
   .app-shell .scheme-switch, .app-shell .recurring-settings, .app-shell .itemized-head { grid-template-columns: 1fr; }
   .app-shell .line-item { grid-template-columns: minmax(0, 1fr) 110px 36px; }
 }
+
+/* Sales Pipeline: each stage heading is its own card above the stage's deals. */
+.app-shell .stage-column { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.app-shell .stage-column.drop-over { background: transparent; box-shadow: none; }
+.app-shell .stage-heading { display: grid; gap: 6px; justify-content: stretch; align-items: stretch; margin: 0; padding: 10px 12px 11px; background: var(--surface); border: 1px solid var(--panel-line); border-top: 3px solid var(--stage-color); border-radius: 8px; box-shadow: 0 1px 2px rgba(18, 20, 18, .04); color: var(--ink); }
+.app-shell .stage-heading-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-shell .stage-heading b { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.app-shell .stage-heading b::before { content: none; }
+.app-shell .stage-heading span { min-width: 24px; padding: 1px 8px; border: 1px solid var(--panel-line); border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 11.5px; font-weight: 700; text-align: center; }
+.app-shell .stage-total { display: grid; gap: 1px; padding-top: 6px; white-space: nowrap; border-top: 1px solid var(--panel-line); color: var(--ink); font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.app-shell .stage-total span { min-width: 0; text-align: left; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.app-shell .stage-body { flex: 1; min-height: 220px; padding: 8px; border-radius: 8px; background: #eef1ef; transition: background-color .15s, box-shadow .15s; }
+.app-shell .stage-column.drop-over .stage-body { background: var(--green-tint); box-shadow: inset 0 0 0 2px var(--green); }
+.app-shell .stage-body .deal-card:last-child { margin-bottom: 0; }
+@media (max-width: 700px) {
+  .app-shell .stage-body { min-height: 0; }
+}
+
+/* Deal cards: no Edit button (edit from the deal's details); the Move menu shows on touch screens only. */
+.app-shell .deal-card-actions { display: none; }
+@media (hover: none), (max-width: 700px) {
+  .app-shell .deal-card-actions { display: flex; }
+}
+
+/* Notification bell beside the account button. */
+.app-shell .notify { position: relative; margin-left: auto; }
+.app-shell .notify + .topbar-user { margin-left: 0; }
+.app-shell .topbar .notify-button { position: relative; border: 1px solid var(--panel-line); border-radius: 50%; background: var(--surface); color: var(--ink); }
+.app-shell .topbar .notify-button[aria-expanded="true"] { background: var(--soft); }
+.app-shell .notify-badge { position: absolute; top: -4px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border: 2px solid var(--surface); border-radius: 999px; background: var(--red); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; }
+.app-shell .notify-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; display: flex; flex-direction: column; width: min(380px, calc(100vw - 24px)); max-height: min(480px, calc(100vh - 90px)); overflow: hidden; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--surface); box-shadow: 0 18px 40px -12px rgba(18, 20, 18, .28); animation: modal-in .14s ease-out; }
+.app-shell .notify-panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--panel-line); }
+.app-shell .notify-panel h2 { margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; }
+.app-shell .notify-panel header small { color: var(--muted); font-size: 11.5px; }
+.app-shell .notify-read-all { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--green); font-size: 12px; font-weight: 650; cursor: pointer; }
+.app-shell .notify-read-all:hover { background: var(--soft); }
+.app-shell .notify-panel ul { margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
+.app-shell .notify-item { display: grid; grid-template-columns: 30px minmax(0, 1fr) 8px; align-items: start; gap: 10px; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.app-shell .notify-item:hover { background: var(--soft); }
+.app-shell .notify-item[data-unread] { background: #f6f9f5; }
+.app-shell .notify-item[data-unread]:hover { background: var(--soft); }
+.app-shell .notify-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--soft); color: var(--muted); }
+.app-shell .notify-item[data-tone="warn"] .notify-icon { background: #fdf3e1; color: #8a5a00; }
+.app-shell .notify-item[data-tone="alert"] .notify-icon { background: var(--red-tint); color: var(--red-ink); }
+.app-shell .notify-copy { display: grid; gap: 1px; min-width: 0; }
+.app-shell .notify-copy small { color: var(--muted); font-size: 10.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.app-shell .notify-copy strong { font-size: 13px; font-weight: 650; line-height: 1.35; }
+.app-shell .notify-copy span { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .notify-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--green); }
+.app-shell .notify-empty { margin: 0; padding: 22px 16px; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+@media (max-width: 700px) {
+  .app-shell .notify-panel { position: fixed; top: 66px; right: 12px; left: 12px; width: auto; }
+}
