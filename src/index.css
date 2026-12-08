@@ -1594,3 +1594,8 @@ html { font-size: 93.75%; }
   .app-shell .page-header-main .primary { flex: none; order: 2; }
   .app-shell .page-header-copy p { flex: 1 1 100%; order: 3; }
 }
+
+/* Milestones: the search field stands on its own (no surrounding box, no Reset button). */
+.app-shell .milestone-filter { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.app-shell .milestone-filter .filter-search { border-color: var(--panel-line); background: var(--surface); box-shadow: var(--card-shadow); }
+.app-shell .milestone-filter .filter-search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px var(--focus-tint, #2f65291f); }
