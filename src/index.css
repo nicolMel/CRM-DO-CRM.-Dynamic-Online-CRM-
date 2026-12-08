@@ -1544,3 +1544,27 @@ html { font-size: 93.75%; }
 .app-shell .clients-table .company-cell small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .app-shell .clients-table td[data-label="Total billed"] { white-space: nowrap; }
 .app-shell .clients-table th { white-space: nowrap; }
+
+/* Milestones: no colored stripes on company and deal rows. */
+.app-shell tr.company-row th, .app-shell tr.company-row[data-open] th, .app-shell tr.project-row th { box-shadow: none; }
+
+/* Milestones: status tabs, search and filters share one bar. */
+.app-shell .milestone-tabs-bar { gap: 8px 12px; margin: 0 0 12px; padding: 6px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--surface); box-shadow: var(--card-shadow); }
+.app-shell .milestone-tabs { gap: 2px; }
+.app-shell .milestone-tabs button { padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+.app-shell .milestone-filter { gap: 8px; padding-right: 2px; }
+.app-shell .milestone-filter .archived-toggle { margin: 0; font-size: 12.5px; white-space: nowrap; }
+.app-shell .filter-search { display: flex; align-items: center; gap: 8px; width: 300px; height: 34px; padding: 0 6px 0 11px; border: 1px solid transparent; border-radius: 8px; background: #f2f4f3; color: var(--muted); transition: background-color .15s, border-color .15s, box-shadow .15s; }
+.app-shell .filter-search:hover { border-color: var(--panel-line); }
+.app-shell .filter-search:focus-within { border-color: var(--green); background: var(--surface); box-shadow: 0 0 0 3px var(--focus-tint, #2f65291f); color: var(--green); }
+.app-shell .filter-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
+.app-shell .filter-search input::placeholder { color: #8a938e; }
+.app-shell .filter-search-clear { display: grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: #e2e7e4; color: var(--ink); cursor: pointer; }
+.app-shell .filter-search-clear:hover { background: var(--panel-line); }
+.app-shell .milestone-reset { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 34px; padding: 0 11px; border: 1px solid var(--panel-line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.app-shell .milestone-reset:not(:disabled):hover { background: var(--soft); }
+.app-shell .milestone-reset:disabled { color: var(--muted); opacity: .5; cursor: default; }
+@media (max-width: 700px) {
+  .app-shell .milestone-filter { flex-wrap: wrap; width: 100%; }
+  .app-shell .filter-search { flex: 1 1 0; width: auto; }
+}
