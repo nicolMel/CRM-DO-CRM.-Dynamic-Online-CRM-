@@ -1599,3 +1599,36 @@ html { font-size: 93.75%; }
 .app-shell .milestone-filter { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .app-shell .milestone-filter .filter-search { border-color: var(--panel-line); background: var(--surface); box-shadow: var(--card-shadow); }
 .app-shell .milestone-filter .filter-search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px var(--focus-tint, #2f65291f); }
+
+/* Billing Statements: collections summary (rate, one bar, three figures). */
+.app-shell .receivables-panel { padding: 0; }
+.app-shell .collections { display: grid; gap: 14px; padding: 16px 18px; }
+.app-shell .collections-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.app-shell .collections-head > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.app-shell .collections-head b { color: var(--ink); font-size: .95rem; font-weight: 700; }
+.app-shell .collections-head small { color: var(--muted); font-size: 12.5px; }
+.app-shell .collections-rate { display: grid; justify-items: end; gap: 0; }
+.app-shell .collections-rate strong { color: var(--green); font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.app-shell .collections-rate small { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.app-shell .collections-bar { display: flex; gap: 3px; height: 12px; overflow: hidden; border-radius: 6px; background: var(--soft); }
+.app-shell .collections-bar span { min-width: 4px; height: 100%; }
+.app-shell .collections-bar span:first-child { border-radius: 6px 0 0 6px; }
+.app-shell .collections-bar span:last-child { border-radius: 0 6px 6px 0; }
+.app-shell .collections-bar span:only-child { border-radius: 6px; }
+.app-shell .collections [data-part="paid"] { --part: var(--green); }
+.app-shell .collections [data-part="issued"] { --part: #c9a227; }
+.app-shell .collections [data-part="delayed"] { --part: var(--red); }
+.app-shell .collections-bar span { background: var(--part); }
+.app-shell .collections-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border: 1px solid var(--panel-line); border-radius: 10px; }
+.app-shell .collections-parts > div { display: grid; gap: 4px; min-width: 0; padding: 10px 14px; }
+.app-shell .collections-parts > div + div { border-left: 1px solid var(--panel-line); }
+.app-shell .collections-parts dt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.app-shell .collections-parts dt i { width: 8px; height: 8px; border-radius: 2px; background: var(--part); }
+.app-shell .collections-parts dt small { color: #8a938e; font-size: 11px; font-weight: 500; }
+.app-shell .collections-parts dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; margin: 0; }
+.app-shell .collections-parts dd b { color: var(--ink); font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app-shell .collections-parts dd span { color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .app-shell .collections-parts { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .collections-parts > div + div { border-left: 0; border-top: 1px solid var(--panel-line); }
+}
