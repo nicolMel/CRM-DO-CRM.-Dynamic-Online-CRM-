@@ -3,7 +3,7 @@
 }
 
 .panel h2 {
-  font-size: var(--text-section);
+  font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -50,7 +50,7 @@
 
 .message {
   color: var(--muted);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
 }
 
 .feedback .message {
@@ -61,7 +61,7 @@
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--panel-line);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--paper);
   overflow-wrap: anywhere;
 }
@@ -116,7 +116,7 @@
   }
 
   .wide .facts dd {
-    font-size: clamp(1.06rem, 1.5vw, 1.3rem);
+    font-size: var(--fs-2xl);
     text-align: start;
   }
 

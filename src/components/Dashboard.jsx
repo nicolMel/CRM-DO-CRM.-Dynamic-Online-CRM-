@@ -968,6 +968,7 @@ export default function Dashboard({profile,onLogout}){
      <Stat label="Weighted forecast" value={money(analytics.pipeline.weightedValue)} icon={<BriefcaseBusiness />} />
     </div>
    )}
+   {sourceStates.deals === 'ready' && <div className="toolbar report-toolbar"><ExportMenu label="Export deals" onExcel={exportDealsExcel} onCsv={exportDealsCsv} onPdf={exportDealsPdf} /></div>}
    <div className="report-grid report-grid-even">
     <BillingChart invoices={phpStatements} formatMoney={money} />
     <div className="report-stack">
@@ -994,11 +995,6 @@ export default function Dashboard({profile,onLogout}){
         : <div className="report-bars"><SkeletonBlock height={180} /></div>
       )}
      </Panel>
-     {sourceStates.deals === 'ready' && (
-      <div className="deals-export">
-       <ExportMenu label="Export deals" onExcel={exportDealsExcel} onCsv={exportDealsCsv} onPdf={exportDealsPdf} />
-      </div>
-     )}
     </div>
    </div>
    <div className="report-grid report-grid-even">

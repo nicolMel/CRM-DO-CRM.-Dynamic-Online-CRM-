@@ -1,13 +1,13 @@
 .page {
-  max-width: 62rem;
-  margin-inline: auto;
+  max-width: none;
+  margin-inline: 0;
 }
 
 .layout {
   display: grid;
   grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
   border: 1px solid var(--panel-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   overflow: hidden;
   background: var(--surface);
 }
@@ -19,7 +19,7 @@
 }
 
 .layout h2 {
-  font-size: var(--text-section);
+  font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.2;
 }
@@ -37,7 +37,7 @@
   padding: 14px;
   border: 1px solid var(--panel-line);
   border-block-end: 3px solid var(--deep);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   background: var(--surface);
 }
 
@@ -52,7 +52,7 @@
   padding-block-end: 10px;
   border-block-end: 1px solid var(--line);
   color: var(--deep);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -75,7 +75,7 @@
   aspect-ratio: 1;
   place-items: center;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--green-tint);
   color: var(--deep);
   font-size: 2rem;
@@ -104,7 +104,7 @@
 .role {
   margin-top: 3px;
   color: var(--muted);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
 }
 
 .details {
@@ -117,7 +117,7 @@
 
 .details dt {
   color: var(--muted);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
 }
 
 .details dd {
@@ -134,7 +134,7 @@
 
 .photoHelp {
   color: var(--muted);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
 }
 
 .photoButtons {
@@ -198,7 +198,7 @@
   height: 44px;
   transform: translateY(-50%);
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--deep);
 }
 
@@ -222,10 +222,10 @@
 .feedback {
   margin-top: 14px;
   padding: 9px 11px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--green-tint);
   color: var(--deep);
-  font-size: var(--text-detail);
+  font-size: var(--fs-sm);
 }
 
 .feedback[data-type="error"] {
@@ -255,10 +255,10 @@
 }
 
 /* ---------- Theme refresh ---------- */
-.layout { border-color: var(--panel-line); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+.layout { border-color: var(--panel-line); border-radius: var(--r-lg); box-shadow: var(--card-shadow); }
 .profile { border-inline-end-color: var(--line); background: radial-gradient(420px 220px at 0% 0%, var(--green-tint) 0%, transparent 70%), var(--paper); color: var(--ink); }
-.layout h2 { font-size: 1.1rem; font-weight: 750; }
-.idPreview { border-color: var(--panel-line); border-block-end: 2px solid var(--green); border-radius: 14px; box-shadow: var(--card-shadow); }
-.portrait { border-radius: 12px; background: var(--deep); color: #fff; }
-.name { font-weight: 800; letter-spacing: -.02em; }
-.fields .inputWrap input { border-radius: 10px; }
+.layout h2 { font-size: var(--fs-lg); font-weight: 700; }
+.idPreview { border-color: var(--panel-line); border-block-end: 2px solid var(--green); border-radius: var(--r-lg); box-shadow: var(--card-shadow); }
+.portrait { border-radius: var(--r-lg); background: var(--deep); color: #fff; }
+.name { font-weight: 700; letter-spacing: -.02em; }
+.fields .inputWrap input { border-radius: var(--r-md); }
