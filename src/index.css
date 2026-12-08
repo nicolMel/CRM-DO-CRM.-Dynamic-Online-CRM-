@@ -1569,6 +1569,23 @@ html { font-size: 93.75%; }
   .app-shell .filter-search { flex: 1 1 0; width: auto; }
 }
 
+/* Milestones: the stat cards are the status filters. */
+.app-shell .stats.stat-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.app-shell .stat-filters button.stat { width: 100%; margin: 0; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+.app-shell .stat-filters button.stat:hover { border-color: #b9c4bc; }
+.app-shell .stat-filters button.stat[aria-pressed="true"] { border-color: var(--green); background: var(--green-tint); box-shadow: inset 0 0 0 1px var(--green); }
+.app-shell .stat-filters button.stat[aria-pressed="true"] .stat-top span { color: var(--deep); font-weight: 700; }
+.app-shell .stat-filters button.stat[aria-pressed="true"] .stat-top i { background: var(--green); color: #fff; }
+.app-shell .stat-filters button.stat:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+/* Milestones: search, Show archived and Reset in a container just as wide as they are. */
+.app-shell .milestone-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 6px; border: 1px solid var(--panel-line); border-radius: 12px; background: var(--surface); box-shadow: var(--card-shadow); }
+@media (max-width: 700px) {
+  .app-shell .stats.stat-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .stats.stat-filters > :first-child { grid-column: 1 / -1; }
+  .app-shell .milestone-filter { flex-wrap: nowrap; width: 100%; }
+}
+
 /* Phones: title and add button share a row only when both fit; a long button label
    (such as "Create milestone payments") moves the button to its own row instead of covering the title. */
 @media (max-width: 700px) {
