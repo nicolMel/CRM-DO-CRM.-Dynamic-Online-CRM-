@@ -7,11 +7,11 @@ import { currencyOf, formatAmount, toPhp } from '../lib/currency.js'
 import { milestoneLabel } from '../lib/statements.js'
 
 /* A table header that sorts its column when clicked (see useSort). */
-export function SortTh({ sort, column, children }) {
+export function SortTh({ sort, column, children, className }) {
   const active = sort.key === column
   const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
   return (
-    <th aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+    <th className={className} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button type="button" className="th-sort" data-active={active || undefined} onClick={() => sort.toggle(column)}>
         {children}<Icon size={12} aria-hidden="true" />
       </button>
