@@ -1504,3 +1504,43 @@ body { margin: 0; min-width: 320px; }
   .app-shell .client-panel-head, .app-shell .client-panel-body, .app-shell .client-panel-actions { padding-inline: 16px; }
   .app-shell .client-figures { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Compact sizing across the app ----------
+   Everything measured in rem shrinks a little with the root size; the rules below tighten
+   the spacing and fixed sizes of the busiest pieces (page frame, tables, cards, labels). */
+html { font-size: 93.75%; }
+.app-shell { --sidebar-w: 220px; }
+.app-shell .content { padding: 18px 22px 40px; }
+.app-shell .content h1 { font-size: clamp(1.2rem, 1.5vw, 1.4rem); }
+.app-shell .page-head { margin-bottom: 14px; }
+.app-shell .page-head p { font-size: 12.5px; }
+.app-shell .topbar { height: 54px; padding: 0 20px; }
+.app-shell .topbar .icon-btn { width: 32px; height: 32px; }
+.app-shell .topbar-avatar { width: 30px; height: 30px; font-size: 11.5px; }
+.app-shell .sidebar nav button { gap: 10px; min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.app-shell .sidebar nav button svg { width: 17px; height: 17px; }
+.app-shell .sidebar nav { gap: 10px; }
+
+/* Tables */
+.app-shell th { padding: 8px 12px; font-size: 11.5px; }
+.app-shell .th-sort { padding: 8px 12px; }
+.app-shell td { padding: 8px 12px; font-size: 13px; }
+.app-shell td small { font-size: 12px; margin-top: 2px; }
+.app-shell .pill { padding: 2px 9px; font-size: 11px; }
+.app-shell .industry-tag { padding: 2px 7px; font-size: 11.5px; }
+.app-shell .contacts-toggle { padding: 2px 7px 2px 9px; font-size: 12px; }
+.app-shell .copy-btn { width: 22px; height: 22px; }
+.app-shell .row-actions .icon-btn { width: 28px; height: 28px; }
+
+/* Cards and panels */
+.app-shell .stat { padding: 10px 14px; }
+.app-shell .panel > header { padding: 11px 16px; }
+.app-shell .panel > header b { font-size: .9rem; }
+.app-shell .toolbar { margin-bottom: 10px; }
+
+/* Clients table: one line per email and phone (full text on hover), addresses up to two lines. */
+.app-shell .clients-table td .copy-line > a, .app-shell .clients-table td .copy-line > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.app-shell .clients-table td .copy-line { align-items: center; max-width: 250px; }
+.app-shell .clients-table .company-cell small { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.app-shell .clients-table td[data-label="Total billed"] { white-space: nowrap; }
+.app-shell .clients-table th { white-space: nowrap; }

@@ -1,11 +1,12 @@
 import { Fragment, useState } from 'react'
-import { ChevronDown, Pencil, Archive, ArchiveRestore, Star, Mail, Phone } from 'lucide-react'
+import { ChevronDown, Star, Mail, Phone } from 'lucide-react'
 import { contactsOf, primaryContactOf } from '../lib/contacts.js'
 import { addressText } from '../lib/address.js'
 import { CopyButton, InitialsBadge } from './ui.jsx'
 
-/* One client in the directory table; the contact count opens every contact underneath. */
-export default function ClientRow({ client, columns, formatMoney, canArchive, onEdit, onArchive, onRestore, onOpen, status }) {
+/* One client in the directory table; the contact count opens every contact underneath.
+   Editing and archiving are in the client's details (click the company name). */
+export default function ClientRow({ client, columns, formatMoney, onOpen, status }) {
   const [open, setOpen] = useState(false)
   const contacts = contactsOf(client)
   const primary = primaryContactOf(client)
@@ -16,7 +17,7 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
       <tr data-open={open || undefined} data-inactive={client.archived || undefined}>
         <td data-label="Company">
           <span className="company-cell">
-            <InitialsBadge name={client.company_name} />
+            <InitialsBadge name={client.company_name} size={30} />
             <span>
               <button type="button" className="link-button" onClick={onOpen} aria-label={`Open ${client.company_name} details`}><b>{client.company_name}</b></button>
               <small>{addressText(client) || 'No address on file'}</small>
@@ -39,12 +40,6 @@ export default function ClientRow({ client, columns, formatMoney, canArchive, on
         </td>
         <td data-label="Total billed">{formatMoney(client.total_billed_php)}</td>
         <td data-label="Status">{status}</td>
-        <td data-label="Actions" className="row-actions">
-          <button className="icon-btn" title="Edit" aria-label={`Edit ${client.company_name}`} onClick={onEdit}><Pencil size={15} /></button>
-          {canArchive && (client.archived
-            ? <button className="icon-btn" title="Restore" aria-label={`Restore ${client.company_name}`} onClick={onRestore}><ArchiveRestore size={15} /></button>
-            : <button className="icon-btn" title="Archive" aria-label={`Archive ${client.company_name}`} onClick={onArchive}><Archive size={15} /></button>)}
-        </td>
       </tr>
       {open && (
         <tr className="contacts-detail" id={panelId}>
