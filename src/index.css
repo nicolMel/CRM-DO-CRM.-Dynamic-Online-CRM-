@@ -1585,3 +1585,12 @@ html { font-size: 93.75%; }
   .app-shell .stats.stat-filters > :first-child { grid-column: 1 / -1; }
   .app-shell .milestone-filter { flex-wrap: nowrap; width: 100%; }
 }
+
+/* Phones: title and add button share a row only when both fit; a long button label
+   (such as "Create milestone payments") moves the button to its own row instead of covering the title. */
+@media (max-width: 700px) {
+  .app-shell .page-header-main { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .app-shell .page-header-copy h1 { flex: 1 1 auto; order: 1; white-space: nowrap; }
+  .app-shell .page-header-main .primary { flex: none; order: 2; }
+  .app-shell .page-header-copy p { flex: 1 1 100%; order: 3; }
+}
