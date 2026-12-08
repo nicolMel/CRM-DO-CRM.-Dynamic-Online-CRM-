@@ -62,6 +62,15 @@ function loadStatementAssets() {
  * The company letterhead from the template: logo, then the Century Gothic name and the
  * 8 pt address block. shift moves it sideways (0 = the statement's Letter page).
  */
+/** How far the letterhead's text reaches past its left edge (the wordmark or the widest 8 pt line). */
+function letterheadTextWidth(pdf) {
+  pdf.setFont(FONT, 'normal').setFontSize(8)
+  const floor = pdf.getTextWidth(COMPANY.floor) + pdf.getTextWidth(COMPANY.addressAfterFloor) + pdf.setFontSize(5).getTextWidth('th')
+  pdf.setFontSize(8)
+  const lines = [floor, pdf.getTextWidth(COMPANY.address), pdf.getTextWidth(COMPANY.phone) + pdf.getTextWidth(COMPANY.email), pdf.getTextWidth(COMPANY.tin)]
+  return Math.max((WORDMARK.width / 1000) * 20, ...lines)
+}
+
 function drawLetterhead(pdf, logo, shift = 0) {
   if (logo) pdf.addImage(logo, 'PNG', 212.8 + shift, 28.95, 84.5, 63.75)
   const textLeft = 306.4 + shift
@@ -297,7 +306,8 @@ async function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
   }
 
   pdf.setProperties({ title: `EACOMM ${title.toLowerCase()}`, author: COMPANY.name })
-  drawLetterhead(pdf, logo, (width - 612) / 2)
+  // Letterhead in the top-right corner, its right edge in line with the table.
+  drawLetterhead(pdf, logo, right - 306.4 - letterheadTextWidth(pdf))
   pdf.setFont(FONT, 'normal').setFontSize(22).setTextColor(0)
   pdf.text(title.toUpperCase(), left, 124.9)
   pdf.setLineWidth(1.32).line(left, 128.2, right, 128.2)
