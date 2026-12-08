@@ -1368,7 +1368,7 @@ body { margin: 0; min-width: 320px; }
 /* Sales Pipeline: each stage heading is its own card above the stage's deals. */
 .app-shell .stage-column { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .app-shell .stage-column.drop-over { background: transparent; box-shadow: none; }
-.app-shell .stage-heading { display: grid; gap: 6px; justify-content: stretch; align-items: stretch; margin: 0; padding: 10px 12px 11px; background: var(--surface); border: 1px solid var(--panel-line); border-top: 3px solid var(--stage-color); border-radius: 8px; box-shadow: 0 1px 2px rgba(18, 20, 18, .04); color: var(--ink); }
+.app-shell .stage-heading { display: grid; gap: 6px; justify-content: stretch; align-items: stretch; margin: 0; padding: 10px 12px 11px; background: var(--surface); border: 1px solid var(--panel-line); border-radius: 8px; box-shadow: 0 1px 2px rgba(18, 20, 18, .04); color: var(--ink); }
 .app-shell .stage-heading-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .app-shell .stage-heading b { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .app-shell .stage-heading b::before { content: none; }
@@ -1416,4 +1416,91 @@ body { margin: 0; min-width: 320px; }
 .app-shell .notify-empty { margin: 0; padding: 22px 16px; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
 @media (max-width: 700px) {
   .app-shell .notify-panel { position: fixed; top: 66px; right: 12px; left: 12px; width: auto; }
+}
+
+/* Milestones: status tabs with a filter box and a reset button. */
+.app-shell .milestone-tabs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.app-shell .milestone-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.app-shell .milestone-tabs button { padding: 7px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 550; cursor: pointer; transition: background-color .15s; }
+.app-shell .milestone-tabs button:hover { background: var(--soft); }
+.app-shell .milestone-tabs button span { color: var(--muted); font-weight: 500; }
+.app-shell .milestone-tabs button[aria-selected="true"] { background: var(--deep); color: #fff; font-weight: 650; }
+.app-shell .milestone-tabs button[aria-selected="true"] span { color: #ffffffcc; }
+.app-shell .milestone-filter { display: flex; align-items: center; gap: 8px; }
+.app-shell .milestone-filter .search { width: min(280px, 100%); margin: 0; }
+.app-shell .milestone-reset { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--panel-line); border-radius: 9px; background: var(--surface); color: var(--ink); }
+.app-shell .milestone-reset:disabled { color: var(--muted); opacity: .55; cursor: default; }
+@media (max-width: 700px) {
+  .app-shell .milestone-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .app-shell .milestone-tabs button { flex: none; }
+  .app-shell .milestone-filter { flex: 1; }
+  .app-shell .milestone-filter .search { flex: 1; width: auto; }
+}
+
+/* Client record: a panel at the right side of the screen. */
+.app-shell .side-panel-backdrop, .app-shell .drawer-backdrop.side-panel-backdrop { justify-content: flex-end; align-items: stretch; padding: 0; }
+.app-shell .client-panel { display: flex; flex-direction: column; width: min(600px, 100%); height: 100%; background: var(--surface); border-left: 1px solid var(--panel-line); box-shadow: -24px 0 48px -24px var(--shadow); animation: drawer-in .26s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .app-shell .client-panel { animation: none; } }
+.app-shell .client-panel-head { display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px 16px; border-bottom: 1px solid var(--panel-line); }
+.app-shell .client-panel-mark { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 10px; background: var(--deep); color: #fff; font-size: 16px; font-weight: 750; letter-spacing: .02em; }
+.app-shell .client-panel-name { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.app-shell .client-panel-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.app-shell .client-panel-state { padding: 1px 8px; border: 1px solid #2f652940; border-radius: 999px; background: var(--green-tint); color: var(--green); font-size: 10.5px; letter-spacing: .05em; }
+.app-shell .client-panel-state[data-archived] { border-color: var(--panel-line); background: var(--soft); color: var(--muted); }
+.app-shell .client-panel-name h2 { margin: 2px 0 0; color: var(--ink); font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.app-shell .client-panel-name small { color: var(--muted); font-size: 13px; }
+.app-shell .client-panel-head .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; color: var(--muted); }
+.app-shell .client-panel-head .icon-btn:hover { background: var(--soft); color: var(--ink); }
+.app-shell .client-panel-body { display: grid; align-content: start; gap: 20px; flex: 1; overflow-y: auto; padding: 18px 22px 24px; background: #fafbfa; }
+.app-shell .client-id-card { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); }
+.app-shell .client-id-card > div { display: flex; align-items: flex-start; gap: 12px; }
+.app-shell .client-id-card > div + div { padding-top: 12px; border-top: 1px solid var(--line, var(--panel-line)); }
+.app-shell .client-id-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--soft); color: var(--deep); }
+.app-shell .client-id-card span:not(.client-id-icon) { display: grid; gap: 2px; min-width: 0; }
+.app-shell .client-id-card small { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.app-shell .client-id-card b { color: var(--ink); font-size: 13.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.app-shell .client-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.app-shell .client-figures div { display: grid; gap: 3px; min-width: 0; padding: 12px 14px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); }
+.app-shell .client-figures small { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.app-shell .client-figures b { overflow: hidden; color: var(--ink); font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .client-figures div[data-tone="good"] b { color: var(--green); }
+.app-shell .client-figures div[data-tone="due"] b { color: var(--red-ink); }
+.app-shell .client-figures span { color: var(--muted); font-size: 11.5px; }
+.app-shell .client-panel-section { display: grid; gap: 10px; }
+.app-shell .client-panel-section > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.app-shell .client-panel-section h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14.5px; font-weight: 700; }
+.app-shell .client-panel-section h3 svg { color: var(--muted); }
+.app-shell .client-panel-section h3 span { color: var(--muted); font-weight: 600; }
+.app-shell .client-panel-total { color: var(--ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell .client-tag { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 7px; border: 1px solid var(--panel-line); border-radius: 5px; background: var(--soft); color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; vertical-align: 2px; white-space: nowrap; }
+.app-shell .client-tag[data-tone="green"], .app-shell .client-tag[data-tone="won"] { border-color: #2f652940; background: var(--green-tint); color: var(--green); }
+.app-shell .client-tag[data-tone="lost"] { border-color: #d8000030; background: var(--red-tint); color: var(--red-ink); }
+.app-shell .client-contact-list, .app-shell .client-deal-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .client-contact-list li { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); }
+.app-shell .client-contact-top { display: flex; align-items: flex-start; gap: 10px; }
+.app-shell .client-contact-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 1px solid var(--panel-line); border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 750; }
+.app-shell .client-contact-avatar[data-primary] { border-color: var(--deep); background: var(--deep); color: #fff; }
+.app-shell .client-contact-who { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.app-shell .client-contact-who b { color: var(--ink); font-size: 13.5px; font-weight: 700; }
+.app-shell .client-contact-who small { color: var(--muted); font-size: 12px; }
+.app-shell .client-contact-top .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--muted); }
+.app-shell .client-contact-top .icon-btn:hover { background: var(--soft); color: var(--ink); }
+.app-shell .client-contact-lines { display: flex; flex-wrap: wrap; gap: 6px 22px; padding-top: 10px; border-top: 1px solid var(--line, var(--panel-line)); font-size: 12.5px; }
+.app-shell .client-contact-lines a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.app-shell .client-contact-lines a svg { flex: none; color: var(--muted); }
+.app-shell .client-contact-lines a:hover { color: var(--green); text-decoration: underline; }
+.app-shell .client-deal-list button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.app-shell .client-deal-list button:hover { border-color: #b9c4bc; box-shadow: 0 6px 16px -12px var(--shadow); }
+.app-shell .client-deal-main { display: grid; gap: 3px; min-width: 0; }
+.app-shell .client-deal-main b { font-size: 13.5px; font-weight: 700; }
+.app-shell .client-deal-main small { color: var(--muted); font-size: 12px; }
+.app-shell .client-deal-value { flex: none; font-size: 13.5px; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
+.app-shell .client-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--panel-line); background: var(--surface); }
+.app-shell .client-panel-spacer { flex: 1; }
+.app-shell .client-panel-actions .client-archive { border-color: #d8000040; color: var(--red-ink); }
+.app-shell .client-panel-actions .client-archive:hover { background: var(--red-tint); }
+@media (max-width: 700px) {
+  .app-shell .client-panel { width: 100%; border-left: 0; }
+  .app-shell .client-panel-head, .app-shell .client-panel-body, .app-shell .client-panel-actions { padding-inline: 16px; }
+  .app-shell .client-figures { grid-template-columns: minmax(0, 1fr); }
 }

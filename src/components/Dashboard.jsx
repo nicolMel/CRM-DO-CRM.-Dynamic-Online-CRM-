@@ -1,6 +1,6 @@
 import { Fragment,useEffect,useId,useLayoutEffect,useMemo,useRef,useState } from 'react'
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
-import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Ban, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,Settings,LogOut,UserCog,GripVertical,LayoutGrid,Rows3,Menu as MenuIcon } from 'lucide-react'
+import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Ban, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,ListFilter,RotateCcw,Settings,LogOut,UserCog,GripVertical,LayoutGrid,Rows3,Menu as MenuIcon } from 'lucide-react'
 import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import GlobalSearch from './GlobalSearch.jsx'
@@ -67,6 +67,7 @@ function accountLabel(name, role) {
 function Field({label,children}){return <label className="field"><span>{label}</span>{children}</label>}
 function Modal({title,onClose,children}){return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><section className="modal"><header><h3>{title}</h3><button className="icon-btn" onClick={onClose}><X size={18}/></button></header>{children}</section></div>}
 const OPEN_STAGES = ['Lead', 'Qualified', 'Proposal Sent']
+const EDITABLE_TAB_STATUSES = ['Pending', 'Ready to Invoice', 'Invoiced', 'Paid']
 
 function DraggableDeal({ deal, today, onOpen, onMove }) {
  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: deal.id })
@@ -323,6 +324,9 @@ export default function Dashboard({profile,onLogout}){
  const [billingError, setBillingError] = useState('')
  const [paymentInvoice, setPaymentInvoice] = useState(null)
  const [invoiceFilter, setInvoiceFilter] = useState('All')
+ const [milestoneTab, setMilestoneTab] = useState('All')
+ const [milestoneQuery, setMilestoneQuery] = useState('')
+ const [dealClientPreset, setDealClientPreset] = useState('')
  const billingPending = useRef(false)
  const today = useWorkspaceDay()
  const admin=profile.role==='admin'
@@ -460,6 +464,18 @@ export default function Dashboard({profile,onLogout}){
   }
  }
  function openDeal(deal) { setDrawerDealId(deal.id) }
+ // Money figures for a client's details, in PHP (USD at the current rate).
+ function clientFigures360(clientId) {
+  const won = visibleDeals.filter(d => d.client_id === clientId && d.stage === 'Closed Won')
+  const statements = ownInvoices.filter(s => s.client_id === clientId).map(s => phpStatement(s, rate))
+  const sum = list => list.reduce((total, s) => total + (Number(invoiceAmount(s)) || 0), 0)
+  const paid = statements.filter(s => invoiceStatus(s) === 'Paid')
+  const open = statements.filter(isOpenStatement)
+  return {
+   contract: won.reduce((total, d) => total + toPhp(d.value, currencyOf(d), rate), 0), wonCount: won.length,
+   collected: sum(paid), paidCount: paid.length, outstanding: sum(open), openCount: open.length,
+  }
+ }
  const drawerDeal = drawerDealId ? visibleDeals.find(d => d.id === drawerDealId) : null
  const clientDrawer = clientDrawerId ? visibleClients.find(c => c.id === clientDrawerId) : null
 
@@ -645,7 +661,15 @@ export default function Dashboard({profile,onLogout}){
  // milestones by target date unless a column header is clicked.
  const pct = value => `${Math.round(value * 100) / 100}%`
  const milestoneProject = m => m.deal_id || `${m.client_name}|${m.deal_title}`
- const tableMilestones = showArchived.milestones ? [...visibleMilestones, ...archivedMilestones] : visibleMilestones
+ const allTableMilestones = showArchived.milestones ? [...visibleMilestones, ...archivedMilestones] : visibleMilestones
+ // Status tabs and the filter box narrow the list; the tab counts ignore the filter box.
+ const milestoneTabs = [['All', 'All milestones'], ...EDITABLE_TAB_STATUSES.map(status => [status, milestoneLabel(status)])]
+ const milestoneTabCount = status => visibleMilestones.filter(m => status === 'All' || m.status === status).length
+ const milestoneNeedle = milestoneQuery.trim().toLowerCase()
+ const milestoneMatches = m => !milestoneNeedle || [m.name, m.description, m.client_name, m.deal_title, ...(m.line_items || []).map(item => item.name)]
+  .some(text => String(text ?? '').toLowerCase().includes(milestoneNeedle))
+ const tableMilestones = allTableMilestones.filter(m => (milestoneTab === 'All' || m.status === milestoneTab) && milestoneMatches(m))
+ const milestoneFiltering = milestoneTab !== 'All' || Boolean(milestoneNeedle)
  const byProject = [...tableMilestones].sort((a, b) => String(a.client_name ?? '').localeCompare(String(b.client_name ?? ''))
   || String(a.deal_title ?? '').localeCompare(String(b.deal_title ?? '')) || String(a.due_date ?? '').localeCompare(String(b.due_date ?? '')))
  const milestoneSort = useSort(byProject, {
@@ -655,7 +679,8 @@ export default function Dashboard({profile,onLogout}){
  const projectOrder = [...new Set(byProject.map(milestoneProject))]
  const groupedMilestones = [...milestoneSort.items].sort((a, b) => projectOrder.indexOf(milestoneProject(a)) - projectOrder.indexOf(milestoneProject(b)))
  const projectSummary = Object.fromEntries(projectOrder.map(key => {
-  const all = tableMilestones.filter(m => milestoneProject(m) === key)
+  // Progress counts every milestone of the deal, even ones a tab or filter hides.
+  const all = allTableMilestones.filter(m => milestoneProject(m) === key)
   const list = all.filter(m => !m.archived)
   const share = status => Math.min(100, list.filter(m => status(m.status)).reduce((sum, m) => sum + (Number(m.percentage) || 0), 0))
   const paid = share(status => status === 'Paid')
@@ -667,12 +692,15 @@ export default function Dashboard({profile,onLogout}){
  const milestoneCompany = m => m.client_id || m.client_name || 'no-client'
  const companyGroups = [...new Set(groupedMilestones.map(milestoneCompany))].map(key => {
   const rows = groupedMilestones.filter(m => milestoneCompany(m) === key)
-  const live = rows.filter(m => !m.archived)
+  const live = allTableMilestones.filter(m => milestoneCompany(m) === key && !m.archived)
   const deals = [...new Set(rows.map(milestoneProject))].map(dealKey => ({ key: dealKey, info: projectSummary[dealKey], milestones: rows.filter(m => milestoneProject(m) === dealKey) }))
   return { key, name: rows[0].client_name || 'No client', deals, count: live.length, paid: live.filter(m => m.status === 'Paid').length, ready: live.filter(m => m.status === 'Ready to Invoice' && !m.invoice_id).length }
  })
  const [openCompanies, setOpenCompanies] = useState(() => new Set())
  const toggleCompany = key => setOpenCompanies(current => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })
+ // While a tab or the filter box narrows the list, every matching company opens.
+ const companyKeys = companyGroups.map(group => group.key).join('|')
+ useEffect(() => { if (milestoneFiltering) setOpenCompanies(new Set(companyKeys.split('|'))) }, [milestoneFiltering, companyKeys])
  const allCompaniesOpen = companyGroups.length > 0 && companyGroups.every(group => openCompanies.has(group.key))
  const milestonePager = usePagination(companyGroups, 15)
  const tableInvoices = showArchived.invoices ? [...visibleInvoices, ...archivedInvoices] : visibleInvoices
@@ -724,6 +752,13 @@ export default function Dashboard({profile,onLogout}){
 
  function openNewDeal() {
   setEditing(null)
+  setDealClientPreset('')
+  setModal('deal')
+ }
+ // A new deal with the client already picked (from the client's details).
+ function openNewDealFor(clientId) {
+  setEditing(null)
+  setDealClientPreset(clientId)
   setModal('deal')
  }
  // Wide screens collapse the sidebar to icons and remember the choice; phones use the drawer instead.
@@ -848,13 +883,13 @@ export default function Dashboard({profile,onLogout}){
  ?<EmptyState icon={Search} title="No clients match" text={search?`Nothing matches “${search}”${industryFilter!=='All'?` in ${industryFilter}`:''}. Try a company name, contact, or email.`:`No active clients in ${industryFilter}.`}/>
  :<EmptyState icon={Users} title="No clients yet" text="Add your first client to start tracking contacts, deals, and billing." actionLabel="Add client" onAction={()=>{setEditing(null);setModal('client')}}/>)}</div></>}
  {page==='Sales Pipeline'&&<><PageHeader title="Sales Pipeline" sub="Drag deals between stages; changes sync live for everyone." figures={pipelineFigures} action={openNewDeal} actionLabel="Add deal"/><div className="pipeline-view-switch" role="group" aria-label="Pipeline layout"><button type="button" aria-pressed={pipelineView==='board'} onClick={()=>choosePipelineView('board')}><LayoutGrid size={15} aria-hidden="true"/> Board</button><button type="button" aria-pressed={pipelineView==='sheet'} onClick={()=>choosePipelineView('sheet')}><Rows3 size={15} aria-hidden="true"/> Sheet</button></div>{pipelineView==='board'&&<div className="stage-tabs" role="tablist" aria-label="Pipeline stage">{stages.map(s=><button key={s} type="button" role="tab" aria-selected={boardStage===s} onClick={()=>setBoardStage(s)}>{s}<span>{visibleDeals.filter(d=>d.stage===s).length}</span></button>)}</div>}<DndContext sensors={dragSensors} collisionDetection={closestCenter} onDragStart={({active})=>setDraggingDealId(active.id)} onDragCancel={()=>setDraggingDealId(null)} onDragEnd={({active,over})=>{setDraggingDealId(null);if(over&&stages.includes(String(over.id))){const d=visibleDeals.find(x=>x.id===active.id);if(d&&d.stage!==over.id)moveDeal(d.id,String(over.id))}}}>{pipelineView==='board'?<div className="kanban">{stages.map(s=><StageColumn key={s} stage={s} today={today} active={boardStage===s} deals={visibleDeals.filter(d=>d.stage===s)} onOpen={openDeal} onMove={moveDeal}/>)}</div>:<PipelineSheet deals={visibleDeals} today={today} onEdit={d=>{setEditing(d);setModal('deal')}} onOpen={openDeal} onMove={moveDeal}/>}{pipelineView==='sheet'&&<DragOverlay dropAnimation={null}>{draggingDealId&&(()=>{const d=visibleDeals.find(x=>x.id===draggingDealId);return d&&<div className="sheet-drag-chip"><GripVertical size={14} aria-hidden="true"/><b>{d.title}</b><Money value={d.value} record={d}/></div>})()}</DragOverlay>}</DndContext><p className="hint">{pipelineView==='sheet'?'Click a deal to see its billing, notes, and next step. Drag a deal by its handle onto another stage to move it. Stage totals are in PHP.':'Click a deal to see its billing, notes, and next step. Drag a card to another column to change its stage. Column totals are in PHP.'}</p>{admin&&archivedDeals.length>0&&<div className="toolbar">{archivedToggle('deals',archivedDeals.length)}</div>}{showArchived.deals&&archivedDeals.length>0&&<section className="panel"><header><div><b>Archived deals</b><small>Hidden from the pipeline, milestones, and reports. Restore one to bring it back.</small></div></header><div className="table-scroll"><table><thead><tr><th>Deal</th><th>Client</th><th>Stage</th><th>Value</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{archivedDeals.map(d=><tr key={d.id} data-inactive><td data-label="Deal"><b>{d.title}</b></td><td data-label="Client">{d.client_name}</td><td data-label="Stage">{d.stage}</td><td data-label="Value"><Money value={d.value} record={d}/></td><td data-label="Actions" className="row-actions"><button type="button" className="small-action" onClick={()=>restoreRecord('deals',d,d.title||'Deal')}><ArchiveRestore size={14} aria-hidden="true"/> Restore</button></td></tr>)}</tbody></table></div></section>}{usdInUse&&<p className="hint">{rateNote}</p>}</>}
- {page==='Milestones'&&<><PageHeader title="Milestones" sub="Milestone payments for closed-won deals, from pending to paid. Target dates are tentative; each billing statement sets its own due date." action={()=>openBillingModal('milestone')} actionLabel="Create milestone payments"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to bill" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Billed" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div>{companyGroups.length>0&&<div className="toolbar milestone-toolbar"><button type="button" className="outline" onClick={()=>setOpenCompanies(allCompaniesOpen?new Set():new Set(companyGroups.map(group=>group.key)))}>{allCompaniesOpen?'Collapse all':'Expand all'}</button>{admin&&archivedMilestones.length>0&&archivedToggle('milestones',archivedMilestones.length,()=>milestonePager.setPage(0))}</div>}<div className="table-wrap"><table><thead><tr><SortTh sort={milestoneSort} column="name">Milestone</SortTh><SortTh sort={milestoneSort} column="share">Share</SortTh><SortTh sort={milestoneSort} column="amount">Amount</SortTh><SortTh sort={milestoneSort} column="due">Target date</SortTh><SortTh sort={milestoneSort} column="status">Status</SortTh>{admin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{milestonePager.items.map(group=>{const open=openCompanies.has(group.key);return <Fragment key={group.key}><tr className="company-row" data-open={open||undefined}><th colSpan={admin?6:5} scope="rowgroup"><button type="button" className="company-toggle" aria-expanded={open} onClick={()=>toggleCompany(group.key)}><ChevronDown size={16} aria-hidden="true"/><InitialsBadge name={group.name} size={26}/><b>{group.name}</b></button><span className="company-meta">{group.deals.length} {group.deals.length===1?'deal':'deals'} · {group.count} {group.count===1?'milestone':'milestones'} · {group.paid} paid{group.ready>0&&<span className="company-ready">{group.ready} ready to bill</span>}</span></th></tr>{open&&group.deals.map(deal=>{const m=deal.milestones[0];const info=deal.info;return <Fragment key={deal.key}><tr className="project-row"><th colSpan={admin?6:5} scope="colgroup"><span className="project-name"><b>{m.deal_title||'Untitled project'}</b></span><span className="project-progress" title={`${pct(info.paid)} paid · ${pct(info.billed)} billed · ${pct(info.open)} scheduled · ${pct(info.unscheduled)} not scheduled yet`}><span className="mini-bar" role="img" aria-label={`${pct(info.paid)} of the deal paid, ${pct(info.billed)} billed, ${pct(info.open)} scheduled, ${pct(info.unscheduled)} not scheduled yet`}>{[['paid',info.paid],['billed',info.billed],['open',info.open]].map(([part,value])=>value>0&&<i key={part} data-part={part} style={{width:`${value}%`}}/>)}</span><b>{pct(info.paid)} paid</b>{info.billed>0&&<small>{pct(info.billed)} billed</small>}</span></th></tr>{deal.milestones.map(m=><Fragment key={m.id}><tr><td data-label="Milestone" data-inactive={m.archived||undefined}><b>{m.name}</b>{m.description&&<small>{m.description}</small>}{m.line_items?.length>0&&<small className="milestone-items" title={m.line_items.map(item=>item.name).join(', ')}>{m.line_items.length} {m.line_items.length===1?'item':'items'}: {m.line_items.map(item=>item.name).join(', ')}</small>}</td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num"><Money value={m.amount} record={m}/></td><td data-label="Target date">{date(m.due_date)}<small>Tentative</small></td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{m.archived?<StatusPill value="Archived"/>:editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
+ {page==='Milestones'&&<><PageHeader title="Milestones" sub="Milestone payments for closed-won deals, from pending to paid. Target dates are tentative; each billing statement sets its own due date." action={()=>openBillingModal('milestone')} actionLabel="Create milestone payments"/><div className="stats compact"><Stat label="Scheduled" value={visibleMilestones.length} icon={<Clock3/>}/><Stat label="Ready to bill" value={visibleMilestones.filter(m=>m.status==='Ready to Invoice').length} icon={<Receipt/>}/><Stat label="Billed" value={visibleMilestones.filter(m=>m.status==='Invoiced').length} icon={<FileDown/>}/><Stat label="Paid" value={visibleMilestones.filter(m=>m.status==='Paid').length} icon={<CheckCircle2/>}/></div><div className="milestone-tabs-bar"><div className="milestone-tabs" role="tablist" aria-label="Milestones by status">{milestoneTabs.map(([status,label])=><button key={status} type="button" role="tab" aria-selected={milestoneTab===status} onClick={()=>{setMilestoneTab(status);milestonePager.setPage(0)}}>{label} <span>({milestoneTabCount(status)})</span></button>)}</div><div className="milestone-filter"><label className="search"><ListFilter size={15} aria-hidden="true"/><input aria-label="Filter milestones" placeholder="Filter milestone, client, deal…" value={milestoneQuery} onChange={e=>{setMilestoneQuery(e.target.value);milestonePager.setPage(0)}}/></label><button type="button" className="icon-btn milestone-reset" title="Reset filters" aria-label="Reset milestone filters" disabled={!milestoneFiltering} onClick={()=>{setMilestoneTab('All');setMilestoneQuery('');milestonePager.setPage(0)}}><RotateCcw size={15} aria-hidden="true"/></button></div></div>{companyGroups.length>0&&<div className="toolbar milestone-toolbar"><button type="button" className="outline" onClick={()=>setOpenCompanies(allCompaniesOpen?new Set():new Set(companyGroups.map(group=>group.key)))}>{allCompaniesOpen?'Collapse all':'Expand all'}</button>{admin&&archivedMilestones.length>0&&archivedToggle('milestones',archivedMilestones.length,()=>milestonePager.setPage(0))}</div>}<div className="table-wrap"><table><thead><tr><SortTh sort={milestoneSort} column="name">Milestone</SortTh><SortTh sort={milestoneSort} column="share">Share</SortTh><SortTh sort={milestoneSort} column="amount">Amount</SortTh><SortTh sort={milestoneSort} column="due">Target date</SortTh><SortTh sort={milestoneSort} column="status">Status</SortTh>{admin&&<th><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{milestonePager.items.map(group=>{const open=openCompanies.has(group.key);return <Fragment key={group.key}><tr className="company-row" data-open={open||undefined}><th colSpan={admin?6:5} scope="rowgroup"><button type="button" className="company-toggle" aria-expanded={open} onClick={()=>toggleCompany(group.key)}><ChevronDown size={16} aria-hidden="true"/><InitialsBadge name={group.name} size={26}/><b>{group.name}</b></button><span className="company-meta">{group.deals.length} {group.deals.length===1?'deal':'deals'} · {group.count} {group.count===1?'milestone':'milestones'} · {group.paid} paid{group.ready>0&&<span className="company-ready">{group.ready} ready to bill</span>}</span></th></tr>{open&&group.deals.map(deal=>{const m=deal.milestones[0];const info=deal.info;return <Fragment key={deal.key}><tr className="project-row"><th colSpan={admin?6:5} scope="colgroup"><span className="project-name"><b>{m.deal_title||'Untitled project'}</b></span><span className="project-progress" title={`${pct(info.paid)} paid · ${pct(info.billed)} billed · ${pct(info.open)} scheduled · ${pct(info.unscheduled)} not scheduled yet`}><span className="mini-bar" role="img" aria-label={`${pct(info.paid)} of the deal paid, ${pct(info.billed)} billed, ${pct(info.open)} scheduled, ${pct(info.unscheduled)} not scheduled yet`}>{[['paid',info.paid],['billed',info.billed],['open',info.open]].map(([part,value])=>value>0&&<i key={part} data-part={part} style={{width:`${value}%`}}/>)}</span><b>{pct(info.paid)} paid</b>{info.billed>0&&<small>{pct(info.billed)} billed</small>}</span></th></tr>{deal.milestones.map(m=><Fragment key={m.id}><tr><td data-label="Milestone" data-inactive={m.archived||undefined}><b>{m.name}</b>{m.description&&<small>{m.description}</small>}{m.line_items?.length>0&&<small className="milestone-items" title={m.line_items.map(item=>item.name).join(', ')}>{m.line_items.length} {m.line_items.length===1?'item':'items'}: {m.line_items.map(item=>item.name).join(', ')}</small>}</td><td data-label="Share" className="num">{m.percentage}%</td><td data-label="Amount" className="num"><Money value={m.amount} record={m}/></td><td data-label="Target date">{date(m.due_date)}<small>Tentative</small></td><td data-label="Status">{/* Editable rows change status in place; the rest just show it. */}{m.archived?<StatusPill value="Archived"/>:editableMilestoneStatuses.includes(m.status)&&!m.invoice_id
    ? <select className="status-select" data-tone={m.status==='Ready to Invoice'?'positive':'neutral'} aria-label={`Status for ${m.name}`} value={m.status} disabled={billingBusy} onChange={event=>changeMilestone(m,event.target.value)}>
       {editableMilestoneStatuses.map(status => <option key={status} value={status}>{milestoneLabel(status)}</option>)}
      </select>
    : <StatusPill value={m.status}/>}</td>{admin&&<td data-label="Actions" className="row-actions">{m.archived
    ? <button type="button" className="icon-btn" title="Restore" aria-label={`Restore ${m.name}`} onClick={()=>restoreRecord('milestones',m,m.name)}><ArchiveRestore size={15}/></button>
-   : m.status!=='Invoiced'&&<button type="button" className="icon-btn" title="Archive" aria-label={`Archive ${m.name}`} onClick={()=>archiveMilestone(m)}><Archive size={15}/></button>}</td>}</tr></Fragment>)}</Fragment>})}</Fragment>})}</tbody></table><Pager pager={milestonePager} label="companies"/>{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestone payments yet" text="When a deal is closed won, create its milestone payments here (for example 30 / 40 / 30)." actionLabel="Create milestone payments" onAction={()=>openBillingModal('milestone')}/>}</div></>}
+   : m.status!=='Invoiced'&&<button type="button" className="icon-btn" title="Archive" aria-label={`Archive ${m.name}`} onClick={()=>archiveMilestone(m)}><Archive size={15}/></button>}</td>}</tr></Fragment>)}</Fragment>})}</Fragment>})}</tbody></table><Pager pager={milestonePager} label="companies"/>{visibleMilestones.length>0&&!companyGroups.length&&<EmptyState icon={ListFilter} title="No milestones match" text="Try another status tab or clear the filter." actionLabel="Reset filters" onAction={()=>{setMilestoneTab('All');setMilestoneQuery('')}}/>}{!visibleMilestones.length&&<EmptyState icon={Clock3} title="No milestone payments yet" text="When a deal is closed won, create its milestone payments here (for example 30 / 40 / 30)." actionLabel="Create milestone payments" onAction={()=>openBillingModal('milestone')}/>}</div></>}
  {page === 'Billing Statements' && (
   <>
    <PageHeader title="Billing Statements" sub="Issued billing statements, collections, and what is still owed (totals in PHP)." action={() => openStatementForm()} actionLabel="Create billing statement" />
@@ -1038,6 +1073,11 @@ export default function Dashboard({profile,onLogout}){
    formatMoney={money}
    formatDate={date}
    statusFor={invoiceStatus}
+   figures={clientFigures360(clientDrawer.id)}
+   canArchive={admin}
+   onArchive={() => { archiveClient(clientDrawer) }}
+   onRestore={() => restoreClient(clientDrawer)}
+   onNewDeal={clientDrawer.archived ? undefined : () => { setClientDrawerId(null); openNewDealFor(clientDrawer.id) }}
    onClose={() => setClientDrawerId(null)}
    onEdit={() => { setEditing(clientDrawer); setModal('client') }}
    onOpenDeal={deal => { setClientDrawerId(null); openDeal(deal) }}
@@ -1073,7 +1113,7 @@ export default function Dashboard({profile,onLogout}){
  {modal==='deal'&&<Modal title={editing?'Edit deal':'Add deal'} onClose={()=>setModal('')}>
   <form onSubmit={saveDeal} className="form-grid">
    <Field label="Deal title"><input name="title" required defaultValue={editing?.title}/></Field>
-   <Field label="Client"><select name="client_id" required defaultValue={editing?.client_id||''}><option value="">Select client</option>{visibleClients.filter(c=>!c.archived).map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></Field>
+   <Field label="Client"><select name="client_id" required defaultValue={editing?.client_id||dealClientPreset||''}><option value="">Select client</option>{visibleClients.filter(c=>!c.archived).map(c=><option key={c.id} value={c.id}>{c.company_name}</option>)}</select></Field>
    <div className="value-currency">
     <Field label="Value"><input name="value" type="number" min="0" step="0.01" required defaultValue={editing?.value}/></Field>
     <Field label="Currency"><select name="currency" defaultValue={currencyOf(editing)}>{CURRENCIES.map(code=><option key={code} value={code}>{code}</option>)}</select></Field>
