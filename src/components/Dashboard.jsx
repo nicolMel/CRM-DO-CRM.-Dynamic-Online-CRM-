@@ -8,7 +8,6 @@ import { DndContext, DragOverlay, PointerSensor, closestCenter, useDraggable, us
 import { LayoutDashboard,Users,Kanban,Clock3,Receipt,ChartNoAxesCombined,Search, Pencil, Archive, ArchiveRestore, Ban, Contact, X,FileDown,ChevronDown,Check,Wallet,BriefcaseBusiness,CheckCircle2,CircleAlert,ListFilter,Settings,LogOut,UserCog,GripVertical,LayoutGrid,Rows3,Menu as MenuIcon } from 'lucide-react'
 import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
-import GlobalSearch from './GlobalSearch.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { attentionItems } from './attention.js'
 import ClientForm from './ClientForm.jsx'
@@ -893,10 +892,6 @@ export default function Dashboard({profile,onLogout}){
  <main className="main-area">
   <header className="topbar">
    <button className="icon-btn mobile-menu" type="button" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}><MenuIcon size={20} /></button>
-   <GlobalSearch clients={visibleClients.filter(c => !c.archived)} deals={visibleDeals} invoices={visibleInvoices}
-    onClient={client => setClientDrawerId(client.id)}
-    onDeal={deal => openDeal(deal)}
-    onInvoice={invoice => { const deal = visibleDeals.find(d => d.id === invoice.deal_id); if (deal) openDeal(deal); else { setInvoiceFilter('All'); navigateTo('Billing Statements') } }} />
    <NotificationBell items={notifications} storageKey={`eacomm-crm:notifications-read:${profile.uid}`}
     onOpen={item => { if (item.deal) openDeal(item.deal); else { setInvoiceFilter('All'); navigateTo('Billing Statements') } }} />
    <button type="button" className="topbar-user" onClick={() => navigateTo('Account settings')} aria-label={`Account settings for ${displayName}`}>
