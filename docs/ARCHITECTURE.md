@@ -20,7 +20,7 @@ EACOMM CRM is a **serverless single-page web app**. The browser downloads a Reac
 
 The code is split into three layers, and each layer only calls the one below it.
 
-1. **Pages and components** (`src/components/`): what people see. `Dashboard.jsx` is the signed-in shell (sidebar, top bar, search, notifications) and holds the Clients, Pipeline, Milestones and Billing pages; the other pages and forms have their own files. Components never talk to Firestore directly except through the services.
+1. **Pages and components** (`src/components/`): what people see. `Dashboard.jsx` is the signed-in shell (sidebar, top bar, notifications) and holds the Clients, Pipeline, Milestones and Billing pages; the other pages and forms have their own files. Components never talk to Firestore directly except through the services.
 2. **Services** (`src/services/`): every database read and write. `workspace.js` opens the live listeners; `clients.js`, `deals.js`, `milestones.js`, `billing.js`, `team.js` and `archive.js` each own the writes for their records. Writes that must happen together use **batches** (all or nothing), and those that must read before writing use **transactions** (statement numbering, issuing, paying, cancelling).
 3. **Libraries** (`src/lib/`): plain functions with no database access, so they are easy to test and reuse. Payment-schedule maths (`milestoneSchedule.js`), statement rules and wording (`statements.js`), money and dates (`currency.js`, `format.js`), report tables (`reports.js`), the Excel writer (`xlsx.js`) and the PDF builder (`invoicePdf.js`).
 

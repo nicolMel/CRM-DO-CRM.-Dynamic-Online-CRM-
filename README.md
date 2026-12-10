@@ -67,7 +67,6 @@ A deal that doesn't go through ends as **Closed Lost**. A billing statement that
 Also on every page:
 
 - <img src="docs/icons/bell.svg" width="20" align="absmiddle" alt=""> &nbsp;the **bell**, which lists what needs attention;
-- <img src="docs/icons/search.svg" width="20" align="absmiddle" alt=""> &nbsp;**Ctrl K** search, which jumps to any client, deal, or statement;
 - <img src="docs/icons/archive.svg" width="20" align="absmiddle" alt=""> &nbsp;an **Archived** button, which keeps old records out of the way without ever deleting them.
 
 <br>
@@ -91,7 +90,7 @@ Also on every page:
 ### <img src="docs/icons/compass.svg" width="30" align="absmiddle" alt=""> &nbsp;2. Find your way around
 
 - The **sidebar** on the left opens each page. On a phone, tap the **menu** button to open it.
-- **Search** (top bar, or press **Ctrl K**) finds clients, contacts, deals, and billing statements from anywhere.
+- **Clients & Contacts** and **Milestones** each have a search box above their list.
 - The **bell** shows what needs attention. Tap an item to jump to it, or press **Mark all as read**.
 - Your **name** (top right) opens **Account settings**: change your password, add a profile photo, or sign out.
 
