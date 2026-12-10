@@ -1,3 +1,7 @@
+// Overview page (UI component): welcome card with the optional Workspace ID, headline figures,
+// billed-vs-collected chart, pipeline ring with the deals closing next, and "Needs attention".
+// Everything is computed from records the Dashboard already loaded; nothing is written here.
+// Exports DashboardOverview (default) and BillingChart (also used on the Reports page).
 import { useEffect, useId, useRef, useState } from 'react'
 import { Users, BriefcaseBusiness, Wallet, Receipt, Plus, ArrowRight, Check, IdCard } from 'lucide-react'
 import WorkspaceId from './WorkspaceId.jsx'
@@ -62,6 +66,7 @@ const monthKey = value => {
   return Number.isFinite(date.getTime()) ? manilaToday(date).slice(0, 7) : null
 }
 
+/** The last `count` months up to this one (Manila), oldest first: { key: 'YYYY-MM', short, long }. */
 function lastMonths(count) {
   const [year, month] = manilaToday().split('-').map(Number)
   return Array.from({ length: count }, (_, i) => {
@@ -82,6 +87,13 @@ const niceMax = value => {
 
 const compactPeso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', notation: 'compact', maximumFractionDigits: 1 })
 
+/**
+ * Bar chart of amounts billed (by issue month) and collected (by paid month) over the last 6
+ * or 12 months. Cancelled statements are left out.
+ * @param {object} props
+ * @param {object[]} props.invoices  Billing statements with amounts already in PHP.
+ * @param {(value: number) => string} props.formatMoney
+ */
 export function BillingChart({ invoices, formatMoney }) {
   const [span, setSpan] = useState(6)
   const [hover, setHover] = useState(null)
@@ -158,6 +170,7 @@ export function BillingChart({ invoices, formatMoney }) {
 
 /* ---------- Pipeline breakdown ring ---------- */
 
+/** Donut chart of deal value per stage; clicking a stage filters the deal list beside it. */
 function PipelineRing({ stageSummary, selected, onSelect, formatMoney, totalDeals }) {
   const [hover, setHover] = useState(null)
   const titleId = useId()
@@ -225,6 +238,23 @@ const ID_CARD_KEY = 'eacomm-crm:show-id-card'
 
 /* ---------- Page ---------- */
 
+/**
+ * The Overview page.
+ * @param {object} props
+ * @param {string} props.displayName
+ * @param {string} props.roleLabel
+ * @param {string} [props.photo]      Profile photo data URL.
+ * @param {string[]} props.stages     Pipeline stages in order.
+ * @param {{ clientCount: number, deals: object[], invoices: object[], milestones?: object[] }} props.data  Amounts in PHP.
+ * @param {ReturnType<typeof import('./workspaceAnalytics.js').buildWorkspaceAnalytics>} props.analytics
+ * @param {'loading'|'ready'|'error'} props.sourceStatus  Skeletons are shown until 'ready'.
+ * @param {(value: number) => string} props.formatMoney
+ * @param {(value: any) => string} props.formatDate
+ * @param {string} props.todayLabel   "Monday, December 7, 2026".
+ * @param {(page: string) => void} props.onNavigate
+ * @param {() => void} props.onAddDeal
+ * @param {(deal: object) => void} props.onOpenDeal
+ */
 export default function DashboardOverview({ displayName, roleLabel, photo, stages, data, analytics, sourceStatus, formatMoney, formatDate, todayLabel, onNavigate, onAddDeal, onOpenDeal }) {
   const [selectedStage, setSelectedStage] = useState(null)
   const today = useWorkspaceDay()

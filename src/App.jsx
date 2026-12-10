@@ -1,3 +1,7 @@
+// Root component: the sign-in gate. Listens to Firebase Auth, loads the signed-in person's
+// users/{uid} profile (creating it from an invite on their first Google sign-in), and shows
+// either the LoginPage or the Dashboard. Inactive or unknown accounts are signed out again
+// with a message. Exports the App component (rendered by main.jsx).
 import { useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import { doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore'
@@ -22,6 +26,12 @@ const authMessages = {
 const quietCodes = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request']
 const friendly = e => authMessages[e?.code] || e?.message || 'Something went wrong. Try again.'
 
+/**
+ * The whole application. While the account is being checked it shows a short message; once a
+ * valid, active profile is loaded it renders the Dashboard, otherwise the LoginPage (email and
+ * password, Google sign-in, and password reset).
+ * @returns {JSX.Element}
+ */
 export default function App() {
   const [profile,setProfile]=useState(null), [checking,setChecking]=useState(true)
   const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [error,setError]=useState(''), [info,setInfo]=useState(''), [busy,setBusy]=useState(false)

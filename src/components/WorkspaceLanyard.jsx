@@ -1,3 +1,6 @@
+// Draws the front and back of the workspace ID card on a canvas (logo, photo or initials,
+// name, role) and hands the images to the 3D Lanyard. UI component, loaded lazily by
+// WorkspaceId.jsx. Exports the WorkspaceLanyard component.
 import { useEffect, useState } from 'react'
 import Lanyard from './Lanyard.jsx'
 
@@ -10,6 +13,7 @@ const INK = '#121412'
 const MUTED = '#55635a'
 const FONT = 'Barlow, "Segoe UI", sans-serif'
 
+/** Loads an image URL; resolves to the image, or null if there is no source or it fails. */
 function loadImage(source) {
   if (!source) return Promise.resolve(null)
   return new Promise(resolve => {
@@ -20,6 +24,10 @@ function loadImage(source) {
   })
 }
 
+/**
+ * Paints the card's two faces on a 900 x 640 canvas.
+ * @returns {{ front: string, back: string } | null}  PNG data URLs, or null without a 2D context.
+ */
 function makeFaces(mark, portrait, { name, initials, roleLabel }) {
   const canvas = document.createElement('canvas')
   canvas.width = WIDTH
@@ -78,6 +86,15 @@ function makeFaces(mark, portrait, { name, initials, roleLabel }) {
   return { front, back: canvas.toDataURL() }
 }
 
+/**
+ * The 3D lanyard wearing this person's ID card.
+ * @param {object} props
+ * @param {string} props.name
+ * @param {string} props.initials  Shown when there is no photo.
+ * @param {string} props.roleLabel
+ * @param {string} [props.photo]   Profile photo data URL.
+ * @param {(ready: boolean) => void} props.onReady  true once the scene is drawn, false if it failed.
+ */
 export default function WorkspaceLanyard({ name, initials, roleLabel, photo, onReady }) {
   const [faces, setFaces] = useState(null)
 

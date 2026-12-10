@@ -1,11 +1,21 @@
+// One row of the client directory table (UI component), with an expandable list of contacts.
+// Exports the ClientRow component; used by Dashboard.jsx on the Clients & Contacts page.
 import { Fragment, useState } from 'react'
 import { ChevronDown, Star, Mail, Phone } from 'lucide-react'
 import { contactsOf, primaryContactOf } from '../lib/contacts.js'
 import { addressText } from '../lib/address.js'
 import { CopyButton, InitialsBadge } from './ui.jsx'
 
-/* One client in the directory table; the contact count opens every contact underneath.
-   Editing and archiving are in the client's details (click the company name). */
+/**
+ * One client in the directory table; the contact count opens every contact underneath.
+ * Editing and archiving are in the client's details (click the company name).
+ * @param {object} props
+ * @param {object} props.client      The client record.
+ * @param {number} props.columns     Number of table columns, so the contacts row spans them all.
+ * @param {(value: number) => string} props.formatMoney
+ * @param {() => void} props.onOpen  Opens the client's details panel.
+ * @param {import('react').ReactNode} props.status  Status pill (Active / Archived).
+ */
 export default function ClientRow({ client, columns, formatMoney, onOpen, status }) {
   const [open, setOpen] = useState(false)
   const contacts = contactsOf(client)

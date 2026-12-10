@@ -1,3 +1,7 @@
+// Turns a photo the user picks in Account Settings into a small square JPEG data URL, small
+// enough to keep in this browser's localStorage (see Dashboard.jsx). Pure browser helper
+// (canvas); nothing is uploaded or written to Firestore.
+// Exports prepareProfilePhoto.
 const PHOTO_SIZE = 256
 const MAX_FILE_BYTES = 10 * 1024 * 1024
 const JPEG_QUALITY = 0.85
@@ -7,10 +11,18 @@ const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 const riffSignature = [0x52, 0x49, 0x46, 0x46]
 const webpSignature = [0x57, 0x45, 0x42, 0x50]
 
+/** True when `bytes` contains `signature` starting at `start` (checks a file's magic number). */
 function matchesSignature(bytes, signature, start = 0) {
   return signature.every((value, index) => bytes[start + index] === value)
 }
 
+/**
+ * Checks the file is a real JPG, PNG or WebP of at most 10 MB, crops it to a centred square,
+ * and scales it to 256 x 256 on a white background.
+ * @param {File} file  The file from an <input type="file">.
+ * @returns {Promise<string>} A 'data:image/jpeg;base64,...' URL.
+ * @throws {Error} With a message fit to show the user when the file is unusable.
+ */
 export async function prepareProfilePhoto(file) {
   if (!file?.size) throw new Error('Choose a photo that contains an image.')
   if (file.size > MAX_FILE_BYTES) throw new Error('Choose a photo 10 MB or smaller.')

@@ -1,11 +1,18 @@
 'use client';
 
 // React Bits Lanyard, adapted from the JavaScript + CSS source supplied with this project.
+// A 3D ID card hanging from a strap, drawn with three.js (WebGL) and moved by a small physics
+// simulation; the card can be dragged, flicked and flipped. Purely decorative UI component,
+// used only by WorkspaceLanyard.jsx for the Overview's Workspace ID. Exports Lanyard (default).
+// Layout of this file: constants and shaders, small helpers, geometry and texture builders,
+// the physics simulation, then the React component (scene setup, render loop, input, cleanup).
 
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
 import './Lanyard.css';
+
+/* ---------- Constants: sizes (scene units), physics settings, material presets ---------- */
 
 const CARD_SIZES = {
   portrait: [1.6, 2.25],
@@ -37,6 +44,8 @@ const FINISHES = {
 const BAND_COLUMNS = [0, 0.07, 0.93, 1];
 const BAND_BEND = [-0.95, -0.28, 0.28, 0.95];
 const FLIP_SPIN = 9;
+
+/* ---------- Shader snippets for the "holographic" foil finish (patched into three.js's physical material) ---------- */
 
 const FOIL_VERTEX_HEAD = `
 varying vec2 vFoilUv;
@@ -149,6 +158,8 @@ const METALS = {
   graphite: { color: '#4d4f55', roughness: 0.28 }
 };
 
+/* ---------- Small helpers: maths, colours, seeded random numbers, image loading ---------- */
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -215,6 +226,8 @@ const loadImage = (cache, url) => {
   cache.set(url, promise);
   return promise;
 };
+
+/* ---------- Geometry builders: the card, the strap clamp, and the bendable strap band ---------- */
 
 const cardLayout = (orientation, cornerRadius) => {
   const [width, height] = CARD_SIZES[orientation] || CARD_SIZES.portrait;
@@ -296,6 +309,8 @@ const buildBandGeometry = count => {
   geometry.setIndex(index);
   return geometry;
 };
+
+/* ---------- Lighting environment and canvas textures (card faces, paper grain, strap weave) ---------- */
 
 const buildEnvironment = renderer => {
   const scene = new THREE.Scene();
@@ -461,6 +476,11 @@ const paintStrap = (canvas, image, color) => {
   }
   return along / across;
 };
+
+/* ---------- Physics: the strap is a chain of JOINTS + 1 nodes from a fixed anchor, and the card is a
+   rigid body hanging from its last node. Each frame is split into small sub-steps (at most
+   MAX_STEP seconds) that apply gravity, drag, the optional breeze and the user's grab, then solve
+   the strap segment lengths so it neither stretches nor breaks. ---------- */
 
 const createSimulation = () => {
   const vectors = () => Array.from({ length: JOINTS + 1 }, () => new THREE.Vector3());
@@ -704,6 +724,36 @@ const stepSimulation = (sim, dt, physics, time) => {
   sim.calm = energy < 2e-4 ? sim.calm + dt : 0;
 };
 
+/* ---------- React component ---------- */
+
+/**
+ * A swinging 3D lanyard ID card. Falls back to nothing (and calls onReady(false)) when WebGL is
+ * unavailable. Settings can change while mounted without rebuilding the scene.
+ * @param {object} props
+ * @param {string} [props.frontImage]   Image URL for the card's front face.
+ * @param {string} [props.backImage]    Image URL for the back face.
+ * @param {'cover'|'contain'} [props.imageFit]
+ * @param {string} [props.cardColor]    CSS colour behind the face images.
+ * @param {'portrait'|'landscape'} [props.orientation]
+ * @param {'glossy'|'matte'|'holographic'|'metallic'} [props.finish]
+ * @param {number} [props.cornerRadius]
+ * @param {number} [props.size]         Card size relative to the view.
+ * @param {'left'|'center'|'right'} [props.anchor]  Where the strap hangs from.
+ * @param {number} [props.strapLength]
+ * @param {string} [props.strapImage]   Image printed along the strap.
+ * @param {string} [props.strapColor]
+ * @param {number} [props.strapWidth]
+ * @param {'silver'|'gold'|'graphite'} [props.metal]  Clamp and ring colour.
+ * @param {number} [props.gravity]
+ * @param {number} [props.damping]      0 to 1: how quickly the swinging settles.
+ * @param {number} [props.elasticity]   0 to 1: how springy the strap is.
+ * @param {number} [props.breeze]       0 to 1: idle sway (off when reduced motion is preferred).
+ * @param {boolean} [props.interactive] Allow dragging and flipping the card.
+ * @param {boolean} [props.intro]       Start the card off to the side so it swings in on first appearance.
+ * @param {(ready: boolean) => void} [props.onReady]  true once drawn with its images, false on failure.
+ * @param {string} [props.className]
+ * @param {import('react').CSSProperties} [props.style]
+ */
 const Lanyard = ({
   frontImage,
   backImage,
@@ -733,6 +783,8 @@ const Lanyard = ({
   const settingsRef = useRef(null);
   const applyRef = useRef(null);
 
+  // Every render: copy the latest props into a ref and re-apply them to the running scene,
+  // so prop changes never tear down and rebuild the WebGL context.
   useEffect(() => {
     settingsRef.current = {
       frontImage,
@@ -760,9 +812,13 @@ const Lanyard = ({
     applyRef.current?.();
   });
 
+  // Once, on mount: create the renderer, scene, meshes and simulation, start the animation
+  // loop and input handlers; the returned cleanup disposes everything on unmount.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
+
+    // --- Renderer, scene, camera and lights ---
 
     let renderer;
     try {
@@ -800,6 +856,7 @@ const Lanyard = ({
     fillLight.position.set(3, -1, 4);
     scene.add(keyLight, fillLight);
 
+    // --- Face and strap textures (painted on canvases), materials and meshes ---
     const imageCache = new Map();
     const images = { front: null, back: null, strap: null };
     const frontCanvas = document.createElement('canvas');
@@ -935,6 +992,7 @@ const Lanyard = ({
       start();
     };
 
+    // --- Fitting the camera to the container, and applying the current settings ---
     const frameView = () => {
       const s = settingsRef.current;
       const aspect = view.width / view.height;
@@ -960,6 +1018,7 @@ const Lanyard = ({
       sim.previous[0].copy(sim.anchor);
     };
 
+    // Rebuilds only what changed since the last call (card shape, framing, images, strap).
     const apply = () => {
       const s = settingsRef.current;
       const layoutKey = `${s.orientation}|${s.cornerRadius}`;
@@ -1041,6 +1100,7 @@ const Lanyard = ({
       start();
     };
 
+    // --- Drawing a frame: the strap band follows a smooth curve through the simulation nodes ---
     const points = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
     const sides = Array.from({ length: SAMPLES }, () => new THREE.Vector3());
     const bends = BAND_BEND.map(angle => [Math.cos(angle), Math.sin(angle)]);
@@ -1136,6 +1196,8 @@ const Lanyard = ({
       return true;
     };
 
+    // --- Animation loop: physics settings from the props, one simulation step per frame, and a
+    // loop that pauses when the card is at rest, off screen, or the tab is hidden ---
     const physics = () => {
       const s = settingsRef.current;
       const gravity = 40 * clamp(s.gravity, 0, 3);
@@ -1188,6 +1250,7 @@ const Lanyard = ({
       raf = requestAnimationFrame(tick);
     };
 
+    // --- Pointer input: grab and drag the card, or click it to flip; WebGL context loss handling ---
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
@@ -1292,6 +1355,7 @@ const Lanyard = ({
     canvas.addEventListener('lostpointercapture', onPointerUp);
     canvas.addEventListener('touchstart', onTouchStart, { passive: false });
 
+    // --- Resizing with the container, and pausing while off screen or in a hidden tab ---
     const resize = () => {
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
@@ -1316,6 +1380,7 @@ const Lanyard = ({
     applyRef.current = apply;
     resize();
 
+    // --- Cleanup on unmount: stop the loop, remove listeners, free GPU resources ---
     return () => {
       alive = false;
       cancelAnimationFrame(raf);

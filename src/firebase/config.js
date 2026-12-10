@@ -1,4 +1,8 @@
 
+// Firebase setup shared by the whole app: initializes the Firebase app and exports the Auth
+// instance (`auth`), the Firestore instance (`db`), and the app itself (default export).
+// The web config below is public by design; access is controlled by firestore.rules.
+// In emulator mode it connects to the local Auth and Firestore emulators instead.
 import { initializeApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'

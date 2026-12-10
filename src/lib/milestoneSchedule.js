@@ -4,8 +4,12 @@
 // - Amount-driven (recurring, or itemized as variable): each payment's amount is the input and
 //   the contract value is worked out from them: saved amounts plus the new payments.
 // A milestone's share is always its amount over the contract value (see shareOf), so shares
-// stay right when the contract value changes later (an upgrade, a renewal, a pause).
+// stay right when the contract value changes later (an upgrade, a renewal, a pause). The
+// `percentage` saved on a milestone is only its share at creation and may be out of date.
+// Pure functions (no Firestore access) used by MilestoneScheduleForm and the drawers; the
+// schedule itself is saved by services/milestones.js createSchedule.
 
+/** Ready-made percentage splits offered in the schedule form: rows are [name, percent]. */
 export const PRESETS = [
   { label: '30 / 40 / 30', rows: [['Downpayment', 30], ['Mid-point delivery', 40], ['Turnover', 30]] },
   { label: '50 / 50', rows: [['Downpayment', 50], ['Turnover', 50]] },
@@ -15,6 +19,7 @@ export const PRESETS = [
 const EPSILON = 0.001
 const cents = value => Math.round(value * 100) / 100
 let rowCounter = 0
+/** A new, unsaved schedule row for the form (status Pending). `key` is a React key only. */
 export const newRow = (name = '', percentage = '') => ({ key: `row-${++rowCounter}`, name, description: '', percentage: String(percentage), due_date: '', status: 'Pending' })
 
 /** Amount already scheduled on a deal by saved milestones, in the deal's currency. */
@@ -99,11 +104,13 @@ export function presetRows(preset, existing, dealValue) {
 
 /* ---------- Recurring schemes: monthly, quarterly, semiannual ---------- */
 
+/** Recurring payment frequencies: form value, label, months per period, and default row name. */
 export const FREQUENCIES = [
   { value: 'monthly', label: 'Monthly', months: 1, noun: 'Monthly payment' },
   { value: 'quarterly', label: 'Quarterly', months: 3, noun: 'Quarterly payment' },
   { value: 'semiannual', label: 'Semiannual', months: 6, noun: 'Semiannual payment' },
 ]
+/** Most recurring payments one schedule may create (ten years of monthly payments). */
 export const MAX_RECURRING = 120
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -182,9 +189,12 @@ export function amountRowProblems(rows) {
 
 /* ---------- Itemized one-time payment ---------- */
 
+/** Most items one itemized payment may list. */
 export const MAX_LINE_ITEMS = 50
 let itemCounter = 0
+/** A new item row (name and price) for an itemized payment. `key` is a React key only. */
 export const newLineItem = (name = '', price = '') => ({ key: `item-${++itemCounter}`, name, price: String(price) })
+/** Sum of the item prices, rounded to the cent. */
 export const lineItemsTotal = items => cents(items.reduce((sum, item) => sum + (Number(item.price) || 0), 0))
 
 /** What is left to schedule on the deal, in its currency. */

@@ -1,3 +1,6 @@
+// Sign-in screen (UI component): animated EACOMM emblem and module list beside the sign-in
+// card (email and password, Google, forgot password). Holds only visual state; the actual
+// sign-in is done by App.jsx through the props. Exports the LoginPage component.
 import { useEffect, useRef, useState } from 'react'
 import '../login.css'
 
@@ -43,6 +46,20 @@ const GoogleMark = () => (
   </svg>
 )
 
+/**
+ * The sign-in page shown when nobody is signed in.
+ * @param {object} props
+ * @param {string} props.email
+ * @param {(value: string) => void} props.setEmail
+ * @param {string} props.password
+ * @param {(value: string) => void} props.setPassword
+ * @param {string} [props.error]   Error message (wrong password, account not added, ...).
+ * @param {string} [props.info]    Neutral message (password reset email sent).
+ * @param {boolean} props.busy     Disables the buttons while a request runs.
+ * @param {(event: SubmitEvent) => void} props.onSubmit  Email and password sign-in.
+ * @param {() => void} props.onForgot  Sends a password reset email to `email`.
+ * @param {() => void} props.onGoogle  Google sign-in pop-up.
+ */
 export default function LoginPage({ email, setEmail, password, setPassword, error, info, busy, onSubmit, onForgot, onGoogle }) {
   const root = useRef(null)
   const [mod, setMod] = useState(0)

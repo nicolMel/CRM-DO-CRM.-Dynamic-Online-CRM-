@@ -5,7 +5,9 @@ import { db } from '../firebase/config.js'
 
 /** @typedef {import('../types.js').Role} Role */
 
+/** Roles as [stored value, display name]. */
 export const ROLES = [['sales_rep', 'Sales representative'], ['admin', 'Administrator']]
+/** Trimmed, lowercase email: the form used as the invites/{email} document ID. @param {string} email @returns {string} */
 export const normalizeEmail = email => String(email ?? '').trim().toLowerCase()
 
 /**

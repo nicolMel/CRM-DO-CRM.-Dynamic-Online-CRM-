@@ -1,3 +1,6 @@
+// Account Settings page (UI component): the signed-in person's profile card, profile photo
+// (prepared by lib/profilePhotoImage.js, saved in this browser by the Dashboard), and the
+// change-password form (firebase/auth.js changePassword). Exports the AccountSettings component.
 import { useId, useRef, useState } from 'react'
 import { Eye, EyeOff, ImagePlus } from 'lucide-react'
 import { PageHeader } from './ui.jsx'
@@ -21,6 +24,15 @@ const passwordFields = [
   { name: 'confirmPassword', label: 'Confirm new password', revealLabel: 'password confirmation', autoComplete: 'new-password' },
 ]
 
+/**
+ * Profile details, profile photo, and password change for the signed-in user.
+ * @param {object} props
+ * @param {string} props.displayName  Name shown on the profile card.
+ * @param {string} props.email
+ * @param {string} props.roleLabel    "Administrator" or "Sales representative".
+ * @param {string} [props.photo]      Current photo as a data URL, or '' for initials.
+ * @param {(photo: string) => void} props.onPhotoChange  Saves a new photo ('' removes it); may throw if storage is full.
+ */
 export default function AccountSettings({ displayName, email, roleLabel, photo, onPhotoChange }) {
   const profileTitle = useId()
   const passwordTitle = useId()

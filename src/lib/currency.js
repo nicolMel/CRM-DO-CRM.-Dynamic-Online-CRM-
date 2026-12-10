@@ -1,6 +1,8 @@
 // Deal currencies. A deal, its milestones and its billing statements are priced in PHP or USD;
 // dashboards and totals convert everything to PHP at the current USD → PHP rate.
+// Pure helpers; exports CURRENCIES, currencyOf, formatAmount, formatCode and toPhp.
 
+/** Currencies a deal can be priced in. */
 export const CURRENCIES = ['PHP', 'USD']
 
 const formatters = {

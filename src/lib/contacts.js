@@ -2,15 +2,23 @@
 // (the blueprint's embedded array, so a client and all its contacts load in one read).
 // Older clients only have the single `primary_contact` / `email` / `phone` fields; they are read
 // as one primary contact and move to the list the next time the client is saved.
+// Pure helpers used by the client form, table, drawer and search.
 
+/** Most contacts one client may have (keeps the client document small). */
 export const MAX_CONTACTS = 50
 
 const text = value => (typeof value === 'string' ? value.trim() : '')
 
+/** A unique id for a new contact (a UUID where the browser supports it). @returns {string} */
 export function newContactId() {
   return globalThis.crypto?.randomUUID?.() ?? `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * An empty contact row for the client form.
+ * @param {boolean} [isPrimary]
+ * @returns {import('../types.js').Contact}
+ */
 export function blankContact(isPrimary = false) {
   return { id: newContactId(), name: '', email: '', phone: '', position: '', is_primary: isPrimary }
 }
@@ -33,6 +41,11 @@ export function contactsOf(client) {
   return name || email || phone ? [{ id: 'legacy-primary', name, email, phone, position: '', is_primary: true }] : []
 }
 
+/**
+ * The client's primary contact (or the first contact if none is marked), or null if it has none.
+ * @param {object} client
+ * @returns {import('../types.js').Contact | null}
+ */
 export function primaryContactOf(client) {
   const contacts = contactsOf(client)
   return contacts.find(contact => contact.is_primary) ?? contacts[0] ?? null

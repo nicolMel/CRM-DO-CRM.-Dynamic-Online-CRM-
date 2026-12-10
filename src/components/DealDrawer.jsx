@@ -1,3 +1,7 @@
+// Deal details side panel (UI component), opened from the pipeline, milestones or search.
+// Shows billing progress, the next step, milestones with their statements, and the activity
+// log (read live through services/deals.js; notes are added there too). Other changes go back
+// to the Dashboard through the on* props. Exports the DealDrawer component.
 import { useEffect, useState } from 'react'
 import { X, Pencil, Archive, ArrowRight, Check, FileDown, Trophy, CircleSlash, MessageSquare, ArrowRightLeft, Send } from 'lucide-react'
 import { InitialsBadge, DueChip, Money, StatusPill } from './ui.jsx'
@@ -14,7 +18,28 @@ const shareFor = value => list => shareOfList(list, value)
 /**
  * Everything about one deal in one place: its details, how far its billing has come,
  * the single next step with the button that does it, every milestone payment with its
- * billing statement, and the deal's notes and stage history.
+ * billing statement, and the deal's notes and stage history. Escape closes it.
+ * @param {object} props
+ * @param {object} props.deal            The deal record (see types.js Deal).
+ * @param {object[]} props.milestones    The deal's milestones.
+ * @param {object[]} props.statements    The deal's billing statements.
+ * @param {string} props.ownerName       Name of the assigned sales representative.
+ * @param {number} props.today           Today as a calendar day number (see workspaceDates.js).
+ * @param {boolean} props.isAdmin        Shows administrator-only actions (mark paid, archive).
+ * @param {boolean} props.busy           Disables billing buttons while a save is running.
+ * @param {(value: any) => string} props.formatDate
+ * @param {(statement: object) => string} props.statusFor  Displayed statement status.
+ * @param {{ uid: string, name: string }} props.author  The signed-in user, for activity notes.
+ * @param {() => void} props.onClose
+ * @param {() => void} props.onEdit
+ * @param {() => void} props.onArchive
+ * @param {(stage: string) => void} props.onMoveStage
+ * @param {() => void} props.onSchedule  Opens the milestone schedule form for this deal.
+ * @param {(milestone: object, status: string) => void} props.onMilestoneStatus
+ * @param {(milestone?: object) => void} props.onCreateStatement
+ * @param {(statement: object) => void} props.onMarkPaid
+ * @param {(statement: object) => void} props.onCancelStatement
+ * @param {(statement: object) => void} props.onDownload
  */
 export default function DealDrawer({
   deal, milestones, statements, ownerName, today, isAdmin, busy, formatDate, statusFor, author,
@@ -222,6 +247,7 @@ function ActivityLog({ dealId, author, formatDate }) {
   )
 }
 
+/** Calls the drawer prop that matches a next-step button (see nextStep). */
 function runAction(action, handlers) {
   const { kind, payload } = action
   if (kind === 'stage') handlers.onMoveStage(payload)

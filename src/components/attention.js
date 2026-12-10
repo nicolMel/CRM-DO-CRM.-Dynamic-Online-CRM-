@@ -6,9 +6,15 @@ import { invoiceAmount } from '../lib/format.js'
 
 const numeric = value => (Number.isFinite(Number(value)) ? Number(value) : 0)
 const OPEN = ['Lead', 'Qualified', 'Proposal Sent']
+/** "1 day" / "3 days". @param {number} n @param {string} word @returns {string} */
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** Everything waiting on someone, most urgent first: delayed payments, milestones to bill, deals closing. */
+/**
+ * Everything waiting on someone, most urgent first: delayed payments, milestones to bill, deals closing.
+ * @param {{ deals: object[], invoices: object[], milestones: object[], today: number, formatMoney: (value: number) => string }} input
+ *        Amounts in PHP; `today` is a calendar day number (see workspaceDates.js).
+ * @returns {Array<{ key: string, rank: number, kind: 'Billing'|'Milestone'|'Deal', tone?: string, deal?: object, title: string, detail: string }>}
+ */
 export function attentionItems({ deals, invoices, milestones, today, formatMoney }) {
   const dealById = Object.fromEntries(deals.map(deal => [deal.id, deal]))
   const items = []

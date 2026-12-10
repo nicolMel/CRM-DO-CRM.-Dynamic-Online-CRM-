@@ -12,8 +12,10 @@ import { currencyOf, toPhp } from '../lib/currency.js'
 import { daysBetween, isOpenStatement } from '../lib/statements.js'
 import { shareOf } from '../lib/milestoneSchedule.js'
 
+/** Most milestones one billing statement may bill. */
 export const MAX_MILESTONES_PER_STATEMENT = 10
 
+/** Reads one document inside a transaction; throws "<label> not found." if it is missing. */
 async function readDocument(transaction, collectionName, id, label) {
   if (!id) throw new Error(`${label} not found.`)
   const ref = doc(db, collectionName, id)

@@ -1,3 +1,8 @@
+// PDF generation with jsPDF, entirely in the browser (pure helper; no Firestore access).
+// Builds the billing statement PDF in the layout of the company's Word template, plus
+// landscape report PDFs of billing statements and of the sales pipeline. Exports
+// buildStatementPdf / downloadStatementPdf, buildInvoicesPdf / downloadInvoicesPdf, and
+// buildDealsPdf / downloadDealsPdf. Fonts and the logo are read from the public/ folder.
 import { jsPDF } from 'jspdf'
 import { formatDate, invoiceAmount } from './format.js'
 import { currencyOf, formatCode, toPhp } from './currency.js'
@@ -58,10 +63,6 @@ function loadStatementAssets() {
   return statementAssets
 }
 
-/**
- * The company letterhead from the template: logo, then the Century Gothic name and the
- * 8 pt address block. shift moves it sideways (0 = the statement's Letter page).
- */
 /** How far the letterhead's text reaches past its left edge (the wordmark or the widest 8 pt line). */
 function letterheadTextWidth(pdf) {
   pdf.setFont(FONT, 'normal').setFontSize(8)
@@ -71,6 +72,10 @@ function letterheadTextWidth(pdf) {
   return Math.max((WORDMARK.width / 1000) * 20, ...lines)
 }
 
+/**
+ * The company letterhead from the template: logo, then the Century Gothic name and the
+ * 8 pt address block. shift moves it sideways (0 = the statement's Letter page).
+ */
 function drawLetterhead(pdf, logo, shift = 0) {
   if (logo) pdf.addImage(logo, 'PNG', 212.8 + shift, 28.95, 84.5, 63.75)
   const textLeft = 306.4 + shift
@@ -124,6 +129,9 @@ function flow(pdf, parts, x, y, maxWidth, lineHeight) {
  * statement number and date, recipient, one table row per milestone, total, payment terms,
  * and signatory. Cancelled and paid statements carry a stamp so a copy is never mistaken
  * for an open bill.
+ * @param {object} statement  The invoices/{id} record (see types.js Invoice).
+ * @param {string} [status]   Displayed status; 'Paid' or 'Cancelled' adds the stamp.
+ * @returns {Promise<import('jspdf').jsPDF>}
  */
 export async function buildStatementPdf(statement, status = statement.status) {
   const { pdf, logo } = await templatePdf({ format: 'letter' })
@@ -262,6 +270,12 @@ export async function buildStatementPdf(statement, status = statement.status) {
   return pdf
 }
 
+/**
+ * Builds the statement PDF and saves it as Billing-Statement-<number>.pdf.
+ * @param {object} statement
+ * @param {string} [status]
+ * @returns {Promise<void>}
+ */
 export async function downloadStatementPdf(statement, status) {
   const pdf = await buildStatementPdf(statement, status)
   pdf.save(`Billing-Statement-${statement.invoice_number || 'draft'}.pdf`)
@@ -273,6 +287,11 @@ export async function downloadStatementPdf(statement, status) {
 const printable = value => String(value ?? '').replace(/[^\x20-\x7E\u00A0-\u00FF₱–—•‘’“”…€]/g, '?')
 const reportDate = () => new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Manila', year: 'numeric', month: 'long', day: 'numeric' })
 
+/**
+ * A landscape A4 report: letterhead, title and summary line, then a table that continues
+ * across pages, with "Page n of m" footers. columnLayout is [label, width?, align?] per column
+ * (the last column without a width takes the remaining space).
+ */
 async function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
   const { pdf, logo } = await templatePdf({ format: 'a4', orientation: 'landscape' })
   const width = pdf.internal.pageSize.getWidth()
@@ -351,6 +370,14 @@ async function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
 const amountCell = (value, currency) => (currency === 'USD' ? { code: formatCode(value, 'USD') } : pesoValue(value))
 const rateSummary = (rate, records) => (records.some(record => currencyOf(record) === 'USD') ? ` · USD at ₱${Number(rate).toFixed(2)} per US$1` : '')
 
+/**
+ * Billing statements report PDF: one row per statement with its amount and the PHP equivalent
+ * (the PHP amount recorded at payment, otherwise today's rate).
+ * @param {object[]} statements
+ * @param {{ filter?: string, statusFor?: (statement: object) => string, rate?: number, archived?: boolean }} [options]
+ *        filter is the status filter shown in the summary; rate is the USD → PHP rate.
+ * @returns {Promise<import('jspdf').jsPDF>}
+ */
 export function buildInvoicesPdf(statements, { filter = 'All', statusFor = statement => statement.status, rate, archived = false } = {}) {
   const noun = archived ? 'archived billing statement' : 'billing statement'
   const count = `${statements.length} ${noun}${statements.length === 1 ? '' : 's'}`
@@ -375,10 +402,17 @@ export function buildInvoicesPdf(statements, { filter = 'All', statusFor = state
   })
 }
 
+/** Builds the billing statements report and saves it. Same arguments as buildInvoicesPdf. */
 export async function downloadInvoicesPdf(statements, options) {
   ;(await buildInvoicesPdf(statements, options)).save(options?.archived ? 'eacomm-archived-billing-statements.pdf' : 'eacomm-billing-statements.pdf')
 }
 
+/**
+ * Sales pipeline report PDF: deal, client, stage, value and value in PHP.
+ * @param {object[]} deals
+ * @param {number} rate  USD → PHP rate.
+ * @returns {Promise<import('jspdf').jsPDF>}
+ */
 export function buildDealsPdf(deals, rate) {
   return buildReportPdf({
     title: 'Sales pipeline report',
@@ -398,6 +432,7 @@ export function buildDealsPdf(deals, rate) {
   })
 }
 
+/** Builds the sales pipeline report and saves it as eacomm-sales-report.pdf. */
 export async function downloadDealsPdf(deals, rate) {
   ;(await buildDealsPdf(deals, rate)).save('eacomm-sales-report.pdf')
 }

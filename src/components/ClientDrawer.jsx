@@ -1,3 +1,6 @@
+// Client details side panel (UI component), opened from the Clients & Contacts page or search.
+// Read-only view of one client; every change goes back to the Dashboard through the on* props.
+// Exports the ClientDrawer component.
 import { useEffect } from 'react'
 import { X, Pencil, Mail, Phone, FileDown, Archive, ArchiveRestore, Plus, Landmark, MapPin, Users, BriefcaseBusiness, Receipt } from 'lucide-react'
 import { CopyButton, Money, StatusPill } from './ui.jsx'
@@ -11,7 +14,24 @@ const STAGE_TONES = { 'Closed Won': 'won', 'Closed Lost': 'lost' }
 /**
  * Client record, opened at the side of the screen: tax and address details, money figures,
  * every contact (copy or email them), the client's deals and billing statements.
- * Sales representatives see only the deals and statements assigned to them.
+ * Sales representatives see only the deals and statements assigned to them. Escape closes it.
+ * @param {object} props
+ * @param {object} props.client          The client record (see types.js Client).
+ * @param {object[]} props.deals         This client's deals.
+ * @param {object[]} props.milestones    This client's milestones.
+ * @param {object[]} props.statements    This client's billing statements.
+ * @param {{ contract: number, collected: number, outstanding: number, wonCount: number, openCount: number }} props.figures  PHP totals.
+ * @param {(value: number) => string} props.formatMoney
+ * @param {(value: any) => string} props.formatDate
+ * @param {(statement: object) => string} props.statusFor  Displayed status (Issued, Delayed, Paid, Cancelled).
+ * @param {boolean} props.canArchive     Administrators only.
+ * @param {() => void} props.onArchive
+ * @param {() => void} props.onRestore
+ * @param {() => void} [props.onNewDeal]  Omitted for archived clients.
+ * @param {() => void} props.onClose
+ * @param {() => void} props.onEdit
+ * @param {(deal: object) => void} props.onOpenDeal
+ * @param {(statement: object) => void} props.onDownload  Downloads the statement PDF.
  */
 export default function ClientDrawer({ client, deals, milestones, statements, figures, formatMoney, formatDate, statusFor, canArchive, onArchive, onRestore, onNewDeal, onClose, onEdit, onOpenDeal, onDownload }) {
   useEffect(() => {
