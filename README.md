@@ -280,8 +280,7 @@ Project documentation:
 | [Database design](docs/DATABASE.md) | Every Firestore collection and field, links between them, status lifecycles, indexes |
 | [Programming stack](docs/TECH-STACK.md) | Languages, frameworks, libraries, tools and scripts |
 | [Developer guide](docs/DEVELOPMENT.md) | Setup and commands, listed below |
-| [Demo walkthrough](docs/DEMO.md) | Script for the live demonstration, with questions to prepare for |
-| [Final deliverables](docs/deliverables/) | User Manual, Admin Manual, demo script (Word and PDF) and the presentation slides |
+| [Final deliverables](docs/deliverables/) | User Manual and Admin Manual (Word and PDF) and the presentation slides |
 
 The **[developer guide](docs/DEVELOPMENT.md)** covers:
 
