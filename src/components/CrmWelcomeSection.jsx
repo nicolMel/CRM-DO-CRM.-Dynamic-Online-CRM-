@@ -1,9 +1,20 @@
+// Welcome screen layout (UI component): brand header, headline, and shortcut buttons for the
+// section to open after sign-in, with the sign-in form passed in as children.
+// Exports the CrmWelcomeSection component; used by WelcomePage.jsx.
 import { Check } from 'lucide-react'
 import { crmNavigation } from './crmNavigation.js'
 import styles from './CrmWelcomeSection.module.css'
 
 const shortcuts = crmNavigation.filter(([, , description]) => description)
 
+/**
+ * Welcome hero with "open after sign-in" shortcuts beside the sign-in form.
+ * @param {object} props
+ * @param {'forest'|'light'} props.appearance  Colour scheme (set as data-design).
+ * @param {string|null} props.destination      Section label currently chosen, or null.
+ * @param {(label: string|null) => void} props.onDestinationChange  Called when a shortcut is toggled.
+ * @param {import('react').ReactNode} props.children  The sign-in form.
+ */
 export default function CrmWelcomeSection({ appearance, destination, onDestinationChange, children }) {
   return (
     <section className={styles.welcome} data-design={appearance} aria-labelledby="crm-welcome-title">

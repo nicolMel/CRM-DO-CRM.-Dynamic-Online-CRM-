@@ -29,6 +29,7 @@ function crc32(bytes) {
   return (crc ^ 0xFFFFFFFF) >>> 0
 }
 
+/** Packs [name, string or bytes] entries into an uncompressed (stored) zip file. @returns {Blob} */
 function zip(files) {
   const now = new Date()
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)
@@ -155,7 +156,11 @@ const colName = index => {
 
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30)
 
-// Accepts 'YYYY-MM-DD', a Date, or a Firestore Timestamp; returns an Excel date serial or null.
+/**
+ * Accepts 'YYYY-MM-DD', a Date, or a Firestore Timestamp; returns an Excel date serial or null.
+ * @param {string|Date|import('firebase/firestore').Timestamp|null|undefined} value
+ * @returns {number|null}  Days since 1899-12-30 (Excel's day 0).
+ */
 export function excelDate(value) {
   if (value == null || value === '') return null
   let day = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null
@@ -228,6 +233,8 @@ function drawingXml(leftPt) {
  * ('money' is PHP with the ₱ sign; 'amount' is a plain 2-decimal number for any currency)
  * rows: arrays of raw values (numbers for money/percent/int, date input for date)
  * logo: the letterhead logo as PNG bytes (optional)
+ * Builds a one-sheet formatted workbook: letterhead, title, summary, a styled table and totals.
+ * @returns {Blob} The .xlsx file.
  */
 export function buildReport({ sheetName, title, subtitle, generated, columns, rows, totalLabel = 'Total', logo }) {
   const last = colName(columns.length - 1)

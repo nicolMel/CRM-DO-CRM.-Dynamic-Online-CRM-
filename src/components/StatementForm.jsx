@@ -1,13 +1,27 @@
+// "Create billing statement" form (UI component), shown in a modal. Picks a deal, its
+// ready-to-bill milestones and a due date; the parent issues the statement with
+// services/billing.js createStatement. Exports the StatementForm component.
 import { useState } from 'react'
 import { addDays, daysBetween, DEFAULT_TERM_DAYS, termWords } from '../lib/statements.js'
 import { currencyOf, formatAmount } from '../lib/currency.js'
 import { Money } from './ui.jsx'
 import { shareOf } from '../lib/milestoneSchedule.js'
 
-/*
+/**
  * Issues a billing statement for one or more milestones of a closed-won deal that are
  * ready to bill. The due date starts 15 days after today and can be changed; the
  * statement's payment terms use the same number of days.
+ * @param {object} props
+ * @param {object[]} props.deals        Closed-won deals.
+ * @param {(dealId: string) => object[]} props.readyMilestonesFor  A deal's milestones that are Ready to Invoice.
+ * @param {string} props.today          'YYYY-MM-DD' in Manila.
+ * @param {(value: any) => string} props.formatDate
+ * @param {boolean} props.busy
+ * @param {string} [props.error]
+ * @param {(input: { dealId: string, milestoneIds: string[], dueDate: string }) => void} props.onSave
+ * @param {() => void} props.onCancel
+ * @param {string} [props.initialDealId]       Deal to preselect.
+ * @param {string} [props.initialMilestoneId]  Milestone to preselect (only that one is ticked).
  */
 export default function StatementForm({ deals, readyMilestonesFor, today, formatDate, busy, error, onSave, onCancel, initialDealId = '', initialMilestoneId = '' }) {
   const billable = deals.filter(deal => readyMilestonesFor(deal.id).length > 0)

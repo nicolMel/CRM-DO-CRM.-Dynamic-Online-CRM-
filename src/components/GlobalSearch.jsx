@@ -1,3 +1,6 @@
+// Search box in the top bar (UI component): a keyboard-friendly combobox over the clients,
+// deals and billing statements already loaded in the browser. No extra Firestore reads.
+// Exports the GlobalSearch component.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Search, Building2, BriefcaseBusiness, Receipt } from 'lucide-react'
 import { invoiceAmount } from '../lib/format.js'
@@ -7,7 +10,17 @@ import { contactsOf, contactSearchText, primaryContactOf } from '../lib/contacts
 const PER_GROUP = 4
 const matches = (query, ...fields) => fields.some(field => String(field ?? '').toLowerCase().includes(query))
 
-/* Searches clients, deals and billing statements already loaded in the workspace and jumps to the result. */
+/**
+ * Searches clients, deals and billing statements already loaded in the workspace and jumps to the result.
+ * Shows up to four matches per group; arrow keys move, Enter opens, Escape closes.
+ * @param {object} props
+ * @param {object[]} props.clients
+ * @param {object[]} props.deals
+ * @param {object[]} props.invoices   Billing statements.
+ * @param {(client: object) => void} props.onClient
+ * @param {(deal: object) => void} props.onDeal
+ * @param {(invoice: object) => void} props.onInvoice
+ */
 export default function GlobalSearch({ clients, deals, invoices, onClient, onDeal, onInvoice }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)

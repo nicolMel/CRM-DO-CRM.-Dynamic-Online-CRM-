@@ -75,7 +75,8 @@
  * @property {string} title
  * @property {string} client_id
  * @property {string} client_name          Cached so the board renders without reading clients.
- * @property {number} value                Contract value in the deal's currency.
+ * @property {number} value                Total contract value in the deal's currency. Recalculated from the
+ *                                         payment amounts when recurring or itemized payments are scheduled.
  * @property {Currency} [currency]
  * @property {DealStage} stage
  * @property {number} probability          0–100; 100 on Closed Won, 0 on Closed Lost.
@@ -83,6 +84,7 @@
  * @property {string} assigned_to          Owner's uid; sales reps only see their own deals.
  * @property {string} [assignee_name]      Cached owner name for the card.
  * @property {Timestamp | null} [closed_at]  Set on Closed Won/Lost, cleared when reopened.
+ * @property {boolean} [archived]          Soft delete; only admins can change it (services/archive.js).
  * @property {Timestamp} [created_at]
  * @property {Timestamp} [updated_at]
  */
@@ -100,7 +102,10 @@
  */
 
 /**
- * milestones/{id}: one payment in a closed-won deal's schedule. A deal's milestones total 100%.
+ * milestones/{id}: one payment in a closed-won deal's schedule. Percentage (fixed-scope)
+ * milestones must total 100% of the deal value; recurring and itemized payments are entered as
+ * amounts and the deal's `value` is recalculated from them (services/milestones.js createSchedule).
+ * The share shown is always amount ÷ the deal's current value (lib/milestoneSchedule.js shareOf).
  * @typedef {Object} Milestone
  * @property {string} deal_id
  * @property {string} deal_title
@@ -109,13 +114,16 @@
  * @property {string} assigned_to          Same as the deal's owner.
  * @property {string} name                 e.g. 'Downpayment'
  * @property {string} [description]        Printed under the name on the billing statement.
- * @property {number} percentage           Share of the deal value, above 0 and up to 100.
+ * @property {number} percentage           Share of the deal value when the milestone was created, above 0
+ *                                         and up to 100. May be stale; display uses shareOf instead.
  * @property {number} amount               In the deal's currency, rounded to the cent.
+ * @property {Array<{ name: string, amount: number }>} [line_items]  Itemized payments only; printed on the statement.
  * @property {Currency} [currency]
  * @property {string} due_date             'YYYY-MM-DD'
  * @property {MilestoneStatus} status      Invoiced and Paid are set only by the billing flow.
  * @property {string | null} invoice_id
  * @property {string} [invoice_number]
+ * @property {boolean} [archived]          Soft delete; only admins can change it (services/archive.js).
  * @property {Timestamp} [created_at]
  * @property {Timestamp} [updated_at]
  */
@@ -150,6 +158,7 @@
  * @property {string} issued_by_uid
  * @property {string | null} [payment_reference]  OR, check, or transfer reference entered when Paid.
  * @property {Timestamp | null} [paid_at]
+ * @property {boolean} [archived]          Soft delete; only admins can change it (services/archive.js).
  * @property {Timestamp} [created_at]
  * @property {Timestamp} [updated_at]
  */

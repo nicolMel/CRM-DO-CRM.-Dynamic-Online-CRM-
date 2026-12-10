@@ -1,3 +1,6 @@
+// Team page (UI component, administrators only): lists accounts and pending invites, and adds,
+// renames, re-roles, deactivates and removes people through services/team.js.
+// Exports the TeamPage component.
 import { useEffect, useState } from 'react'
 import { UserPlus, Users, Trash2, Pencil, Check, X } from 'lucide-react'
 import { PageHeader, InitialsBadge, EmptyState, CopyButton } from './ui.jsx'
@@ -5,9 +8,16 @@ import { ROLES, inviteUser, removeInvite, removeMember, renameMember, updateMemb
 
 const roleName = role => ROLES.find(([value]) => value === role)?.[1] ?? role
 
-/*
+/**
  * Administrators: everyone with access, plus people added who have not signed in yet.
  * A new person is added by email and role, then signs in with Google using that address.
+ * @param {object} props
+ * @param {Array<object & { id: string }>} props.users  Every users/{uid} profile.
+ * @param {{ uid: string }} props.profile  The signed-in administrator.
+ * @param {(value: any) => string} props.formatDate
+ * @param {(message: string, tone?: 'error') => void} props.notify  Shows a toast.
+ * @param {(question: { title: string, body?: string, confirmLabel?: string, danger?: boolean }) => Promise<boolean>} props.askConfirm
+ *        Opens the confirmation dialog and resolves to the answer.
  */
 export default function TeamPage({ users, profile, formatDate, notify, askConfirm }) {
   const [invites, setInvites] = useState([])

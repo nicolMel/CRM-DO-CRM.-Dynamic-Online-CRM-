@@ -1,3 +1,7 @@
+// Workspace analytics panel (UI component) on the Reports page: switch between Sales pipeline,
+// Billing and Follow-ups figures (from workspaceAnalytics.js), with an optional short summary
+// written by the browser's built-in on-device AI (Summarizer API) when the browser has one.
+// Exports the WorkspaceAnalytics component.
 import { useEffect, useId, useRef, useState } from 'react'
 import { formatWinRate, recordsStatus } from './workspaceAnalytics.js'
 import styles from './WorkspaceAnalytics.module.css'
@@ -18,6 +22,7 @@ const summaryOptions = {
   sharedContext: 'Summarize the supplied CRM figures in English. Keep counts and amounts accurate. Use only the supplied facts.',
 }
 
+/** The [label, value] rows shown for one topic ('pipeline', 'billing' or 'followUps'). */
 function topicFacts(topic, analytics, money) {
   const { pipeline, billing, followUps } = analytics
   switch (topic) {
@@ -47,6 +52,10 @@ function topicFacts(topic, analytics, money) {
   }
 }
 
+/**
+ * "Generate AI summary" button that asks the browser's on-device Summarizer to restate the figures in
+ * `source` (plain text). Nothing leaves the device; shows a message when the API is missing.
+ */
 function AiSummary({ source }) {
   const pending = useRef(null)
   const [busy, setBusy] = useState(false)
@@ -136,6 +145,15 @@ function AiSummary({ source }) {
   )
 }
 
+/**
+ * Topic tabs with the matching figures and an AI summary.
+ * @param {object} props
+ * @param {ReturnType<typeof import('./workspaceAnalytics.js').buildWorkspaceAnalytics>} props.analytics
+ * @param {Record<string, 'loading'|'ready'|'error'>} props.sourceStates  Listener state per collection.
+ * @param {(value: number) => string} props.formatMoney
+ * @param {'pipeline'|'billing'|'followUps'} [props.initialTopic]
+ * @param {boolean} [props.wide]  Wider layout for the Reports page.
+ */
 export default function WorkspaceAnalytics({ analytics, sourceStates, formatMoney, initialTopic = 'pipeline', wide = false }) {
   const headingId = useId()
   const [topic, setTopic] = useState(initialTopic)

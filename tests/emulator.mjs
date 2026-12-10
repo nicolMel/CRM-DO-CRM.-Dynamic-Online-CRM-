@@ -8,14 +8,17 @@ import { connectFirestoreEmulator, getFirestore, setLogLevel } from 'firebase/fi
 // Denied writes are expected in the rules tests; keep the SDK from logging each one.
 setLogLevel('silent')
 
+/** The emulator-only project ID (a "demo-" project never reaches real Firebase). */
 export const PROJECT = 'demo-crm'
 const FIRESTORE = `http://127.0.0.1:8085`
 const AUTH = `http://127.0.0.1:9099`
 const DOCS = `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents`
+/** Password given to every test account (local emulator only). */
 export const PASSWORD = 'test-password-123'
 
 /* ---------- Firestore REST encoding, for seeding data as an admin would ---------- */
 
+/** Converts a plain JS value to the Firestore REST API's typed value format. */
 function toValue(value) {
   if (value === null || value === undefined) return { nullValue: null }
   if (typeof value === 'boolean') return { booleanValue: value }
@@ -80,6 +83,7 @@ export async function clientFor(email) {
   return db
 }
 
+/** Shuts down every Firebase app opened by clientFor, so the test process can exit. */
 export async function closeClients() {
   await Promise.all(apps.splice(0).map(app => deleteApp(app)))
 }

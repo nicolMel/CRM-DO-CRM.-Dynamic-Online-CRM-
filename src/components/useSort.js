@@ -1,3 +1,5 @@
+// React hook for sorting table rows by a clicked column header (used with SortTh in ui.jsx).
+// Exports useSort (default). No Firestore access.
 import { useState } from 'react'
 
 /** Turns a table value into something comparable: dates and Firestore timestamps become numbers. */
@@ -14,6 +16,11 @@ const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
  * Sorts table rows by a clicked column. `columns` maps a column key to a function that reads the
  * value to sort by. Rows keep their original order until a header is clicked; clicking the same
  * header again flips the direction. Empty values always go last.
+ * @template T
+ * @param {T[]} items
+ * @param {Record<string, (row: T) => any>} columns  Column key to value reader.
+ * @param {{ onChange?: () => void }} [options]  onChange runs on every header click (e.g. to reset paging).
+ * @returns {{ items: T[], key: string, dir: 'asc'|'desc', toggle: (key: string) => void }}
  */
 export default function useSort(items, columns, { onChange } = {}) {
   const [sort, setSort] = useState({ key: '', dir: 'asc' })

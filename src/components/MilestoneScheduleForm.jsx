@@ -1,3 +1,7 @@
+// "Create milestone payments" form (UI component), shown in a modal. Builds a closed-won deal's
+// payment schedule in one of three ways (milestones, recurring, itemized) using the pure rules
+// in lib/milestoneSchedule.js; the parent saves it with services/milestones.js createSchedule.
+// Exports the MilestoneScheduleForm component.
 import { useId, useState } from 'react'
 import { Plus, Trash2, Lock, ArrowRight } from 'lucide-react'
 import {
@@ -17,13 +21,23 @@ const SCHEMES = [
 const cents = value => Math.round(value * 100) / 100
 const itemizedRow = () => ({ ...newRow('One-time payment', ''), line_items: [newLineItem()] })
 
-/*
+/**
  * Builds a deal's payment schedule. Saved milestones stay locked and count toward the total.
  * - Milestones (fixed scope) split the deal value by percentage and must reach exactly 100%.
  * - Recurring payments take a fixed amount per period; the contract value is worked out from
  *   them (saved amounts plus the new payments), never the other way around.
  * - An itemized payment either sets the contract value (variable work) or, with fixed scope
  *   on, must add up to what is left on the deal.
+ * @param {object} props
+ * @param {object[]} props.deals        Closed-won deals that can be scheduled.
+ * @param {(dealId: string) => object[]} props.milestonesFor  A deal's saved milestones.
+ * @param {(value: any) => string} props.formatDate
+ * @param {boolean} props.busy          Disables saving while a save is running.
+ * @param {string} [props.error]        Save error from the parent.
+ * @param {(deal: object, rows: object[], contractValue: number|null) => void} props.onSave
+ *        contractValue is the new deal value for amount-driven schedules, else null.
+ * @param {() => void} props.onCancel
+ * @param {string} [props.initialDealId]  Deal to preselect.
  */
 export default function MilestoneScheduleForm({ deals, milestonesFor, formatDate, busy, error, onSave, onCancel, initialDealId = '' }) {
   const [dealId, setDealId] = useState(initialDealId)

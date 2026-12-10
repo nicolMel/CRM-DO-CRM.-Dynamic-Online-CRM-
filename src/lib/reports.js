@@ -1,6 +1,7 @@
 // Report definitions shared by the CSV and Excel downloads, so both always carry the same columns.
 // Amounts appear in each record's own currency, plus a PHP column (USD at the current rate) that
-// is the one totalled.
+// is the one totalled. Pure helpers: exports dealsReport and invoicesReport (report
+// definitions for lib/xlsx.js buildReport) and reportCsv (the same definition as a CSV file).
 
 import { excelDate } from './xlsx.js'
 import { invoiceAmount, manilaToday } from './format.js'
@@ -13,6 +14,14 @@ const generatedOn = () => new Date().toLocaleDateString('en-PH', { timeZone: 'As
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 const rateLine = (rate, records) => (records.some(record => currencyOf(record) === 'USD') ? ` · USD at ₱${rate.toFixed(2)} per US$1` : '')
 
+/**
+ * Sales pipeline report: one row per deal, ordered by stage then PHP value (largest first),
+ * with the probability-weighted PHP value.
+ * @param {object[]} deals
+ * @param {(deal: object) => string} ownerFor  Name of the deal's owner.
+ * @param {number} rate  USD → PHP rate.
+ * @returns {{ filename: string, sheetName: string, title: string, subtitle: string, generated: string, totalLabel: string, columns: object[], rows: any[][] }}
+ */
 export function dealsReport(deals, ownerFor, rate) {
   const rows = [...deals]
     .sort((a, b) => (STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage)) || toPhp(b.value, currencyOf(b), rate) - toPhp(a.value, currencyOf(a), rate))
@@ -58,6 +67,13 @@ export function dealsReport(deals, ownerFor, rate) {
   }
 }
 
+/**
+ * Billing statements report: one row per statement, with the PHP amount recorded at payment
+ * (or today's rate for unpaid USD statements).
+ * @param {object[]} statements
+ * @param {{ statusFor: (statement: object) => string, filter?: string, rate: number, archived?: boolean }} options
+ * @returns {{ filename: string, sheetName: string, title: string, subtitle: string, generated: string, totalLabel: string, columns: object[], rows: any[][] }}
+ */
 export function invoicesReport(statements, { statusFor, filter = 'All', rate, archived = false }) {
   const rows = statements.map(statement => {
     const amount = invoiceAmount(statement)
@@ -111,6 +127,11 @@ const isoDay = value => {
 
 // UTF-8 with a byte-order mark (so Excel reads ₱ and accented names correctly), CRLF line endings,
 // plain numbers for amounts and ISO dates, which Excel recognises as real numbers and dates.
+/**
+ * A report definition (from dealsReport / invoicesReport) as a downloadable CSV file.
+ * @param {{ columns: object[], rows: any[][] }} report
+ * @returns {Blob}
+ */
 export function reportCsv({ columns, rows }) {
   const quote = value => {
     // A leading apostrophe stops spreadsheet apps from running text like "=HYPERLINK(...)" as a formula.

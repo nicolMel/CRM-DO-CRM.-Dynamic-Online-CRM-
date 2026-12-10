@@ -1,4 +1,6 @@
-// Small shared building blocks for the dashboard pages.
+// Small shared building blocks for the dashboard pages (presentational UI components, no
+// Firestore access): sortable table headers, page header, badges, due-date chips, bars,
+// confirmation dialog, loading skeletons, empty states, pager, money, copy button, status pill.
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Plus } from 'lucide-react'
 import { calendarDay } from './workspaceDates.js'
@@ -6,7 +8,14 @@ import { useRate } from './exchangeRate.js'
 import { currencyOf, formatAmount, toPhp } from '../lib/currency.js'
 import { milestoneLabel } from '../lib/statements.js'
 
-/* A table header that sorts its column when clicked (see useSort). */
+/**
+ * A table header that sorts its column when clicked (see useSort).
+ * @param {object} props
+ * @param {{ key: string, dir: 'asc'|'desc', toggle: (key: string) => void }} props.sort  From useSort.
+ * @param {string} props.column    Column key passed to sort.toggle.
+ * @param {import('react').ReactNode} props.children  Header text.
+ * @param {string} [props.className]
+ */
 export function SortTh({ sort, column, children, className }) {
   const active = sort.key === column
   const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown
@@ -19,7 +28,15 @@ export function SortTh({ sort, column, children, className }) {
   )
 }
 
-/* Page header: title, one-line description, optional action, and live figures shown as summary cards. */
+/**
+ * Page header: title, one-line description, optional action, and live figures shown as summary cards.
+ * @param {object} props
+ * @param {string} props.title
+ * @param {string} props.sub    One-line description.
+ * @param {Array<{ label: string, value: import('react').ReactNode, icon?: Function, tone?: string }>} [props.figures]
+ * @param {() => void} [props.action]  Shows the primary button when given.
+ * @param {string} [props.actionLabel]
+ */
 export function PageHeader({ title, sub, figures = [], action, actionLabel = 'Add new' }) {
   return (
     <header className="page-header">
@@ -49,6 +66,13 @@ const BADGE_TONES = [
   ['#e7efe5', '#2f6529'], ['#f4ece2', '#7d5420'], ['#e8edf3', '#3a5677'],
   ['#f2e8ec', '#7f3a52'], ['#e6efec', '#33665a'], ['#eeebe3', '#62563a'],
 ]
+/**
+ * Up to two initials on a tinted square (or circle); decorative, hidden from screen readers.
+ * @param {object} props
+ * @param {string} props.name
+ * @param {number} [props.size]   Width and height in pixels.
+ * @param {boolean} [props.round]
+ */
 export function InitialsBadge({ name, size = 34, round = false }) {
   const text = String(name || '?').trim()
   const initials = text.split(/\s+/).filter(Boolean).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase() || '?'
@@ -63,7 +87,14 @@ export function InitialsBadge({ name, size = 34, round = false }) {
   )
 }
 
-/* "Due in 5 days" / "12 days overdue": amber within a week, red once past. */
+/**
+ * "Due in 5 days" / "12 days overdue": amber within a week, red once past.
+ * @param {object} props
+ * @param {string|Date|object} props.value  The due date ('YYYY-MM-DD' or a timestamp).
+ * @param {number} props.today              Today as a calendar day number (see workspaceDates.js).
+ * @param {string} [props.label]            Word before the date ("Due", "Closes").
+ * @param {string} [props.lateLabel]        Word after a past date ("overdue").
+ */
 export function DueChip({ value, today, label = 'Due', lateLabel = 'overdue' }) {
   const day = calendarDay(value)
   if (day === null || !Number.isFinite(today)) return null
@@ -76,7 +107,13 @@ export function DueChip({ value, today, label = 'Due', lateLabel = 'overdue' }) 
   return <span className="due-chip" data-tone={tone}>{text}</span>
 }
 
-/* Stacked bar with a legend, for shares of a whole (collected vs outstanding, paid vs scheduled). */
+/**
+ * Stacked bar with a legend, for shares of a whole (collected vs outstanding, paid vs scheduled).
+ * @param {object} props
+ * @param {Array<{ label: string, value: number, color: string }>} props.segments
+ * @param {(value: number) => string} [props.format]  Formats legend values.
+ * @param {string} [props.label]  Accessible description; built from the segments when omitted.
+ */
 export function SplitBar({ segments, format = v => v, label }) {
   const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0)
   return (
@@ -93,7 +130,16 @@ export function SplitBar({ segments, format = v => v, label }) {
   )
 }
 
-/* Styled confirmation, replacing the browser's plain confirm() pop-up. */
+/**
+ * Styled confirmation, replacing the browser's plain confirm() pop-up.
+ * @param {object} props
+ * @param {string} props.title
+ * @param {import('react').ReactNode} props.body
+ * @param {string} [props.confirmLabel]
+ * @param {string} [props.cancelLabel]
+ * @param {boolean} [props.danger]  Red confirm button for destructive actions.
+ * @param {(ok: boolean) => void} props.onAnswer  true on confirm; false on cancel, Escape or backdrop click.
+ */
 export function ConfirmDialog({ title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onAnswer }) {
   return (
     <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onAnswer(false)}
@@ -110,7 +156,10 @@ export function ConfirmDialog({ title, body, confirmLabel = 'Confirm', cancelLab
   )
 }
 
-/* Grey placeholder rows while records load, instead of "Loading…" text. */
+/**
+ * Grey placeholder rows while records load, instead of "Loading…" text.
+ * @param {{ rows?: number, columns?: number }} props  Table rows and cells to draw.
+ */
 export function SkeletonRows({ rows = 4, columns = 6 }) {
   return Array.from({ length: rows }, (_, r) => (
     <tr key={r} className="skeleton-row" aria-hidden="true">
@@ -118,11 +167,20 @@ export function SkeletonRows({ rows = 4, columns = 6 }) {
     </tr>
   ))
 }
+/** A grey placeholder block (for a chart or card) while data loads. @param {{ height?: number }} props */
 export function SkeletonBlock({ height = 120 }) {
   return <div className="skeleton skeleton-block" style={{ height }} aria-hidden="true" />
 }
 
-/* Empty state: a quiet line illustration in brand colours, a message, and the next step. */
+/**
+ * Empty state: a quiet line illustration in brand colours, a message, and the next step.
+ * @param {object} props
+ * @param {Function} [props.icon]   Lucide icon component.
+ * @param {string} props.title
+ * @param {string} [props.text]
+ * @param {string} [props.actionLabel]  Button text; the button shows only with onAction.
+ * @param {() => void} [props.onAction]
+ */
 export function EmptyState({ icon: Icon, title, text, actionLabel, onAction }) {
   return (
     <div className="empty-state">
@@ -145,7 +203,12 @@ export function EmptyState({ icon: Icon, title, text, actionLabel, onAction }) {
 
 /* ---------- Pagination ---------- */
 
-/** "Showing 1–15 of 40" with Previous / Next; hidden when everything fits on one page. */
+/**
+ * "Showing 1–15 of 40" with Previous / Next; hidden when everything fits on one page.
+ * @param {object} props
+ * @param {ReturnType<typeof import('./usePagination.js').default>} props.pager  From usePagination.
+ * @param {string} [props.label]  Plural noun for the records ("clients").
+ */
 export function Pager({ pager, label = 'records' }) {
   if (pager.pages <= 1) return null
   const from = pager.page * pager.size + 1
@@ -162,7 +225,14 @@ export function Pager({ pager, label = 'records' }) {
   )
 }
 
-/* An amount in its own currency; USD amounts also show the current PHP equivalent underneath. */
+/**
+ * An amount in its own currency; USD amounts also show the current PHP equivalent underneath.
+ * @param {object} props
+ * @param {number} props.value
+ * @param {'PHP'|'USD'} [props.currency]  Defaults to the currency of `record`.
+ * @param {{ currency?: string }} [props.record]  Deal, milestone or statement the amount belongs to.
+ * @param {boolean} [props.inline]  PHP equivalent on the same line.
+ */
 export function Money({ value, currency, record, inline = false }) {
   const { rate } = useRate()
   const code = currency ?? currencyOf(record)
@@ -175,7 +245,11 @@ export function Money({ value, currency, record, inline = false }) {
   )
 }
 
-/* Copies a value (an email, a phone number) and confirms with a check mark for a moment. */
+/**
+ * Copies a value (an email, a phone number) and confirms with a check mark for a moment.
+ * Falls back to execCommand('copy') or a prompt when the clipboard API is blocked.
+ * @param {{ value: string, label: string }} props  `label` is the button's accessible name.
+ */
 export function CopyButton({ value, label }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
@@ -209,7 +283,11 @@ export function CopyButton({ value, label }) {
   )
 }
 
-/* Billing statement and milestone status pill. */
+/**
+ * Billing statement and milestone status pill, coloured by tone (stored milestone statuses
+ * are shown with their display names, e.g. "Ready to bill").
+ * @param {{ value: string }} props
+ */
 export function StatusPill({ value }) {
   const label = milestoneLabel(value || 'Pending')
   const tone = label === 'Paid' ? 'complete'

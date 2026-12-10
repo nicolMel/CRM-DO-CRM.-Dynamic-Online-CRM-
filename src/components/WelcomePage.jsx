@@ -1,8 +1,24 @@
+// Alternative welcome / email sign-in page (UI component) built on CrmWelcomeSection.
+// Exports the WelcomePage component. Not currently rendered: App.jsx uses LoginPage.jsx.
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import CrmWelcomeSection from './CrmWelcomeSection.jsx'
 import styles from './CrmWelcomeSection.module.css'
 
+/**
+ * Email and password sign-in form inside the welcome layout. Add `?design=light` to the URL
+ * for the light appearance. All state except the show-password toggle is owned by the parent.
+ * @param {object} props
+ * @param {string} props.email
+ * @param {string} props.password
+ * @param {string} [props.error]       Message shown above the button.
+ * @param {boolean} props.busy         Disables the button while signing in.
+ * @param {string|null} props.destination  Section to open after sign-in.
+ * @param {(label: string|null) => void} props.onDestinationChange
+ * @param {(value: string) => void} props.onEmailChange
+ * @param {(value: string) => void} props.onPasswordChange
+ * @param {(event: SubmitEvent) => void} props.onSubmit
+ */
 export default function WelcomePage({
   email,
   password,

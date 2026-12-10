@@ -5,8 +5,10 @@ import { db } from '../firebase/config.js'
 /** @typedef {import('../types.js').Deal} Deal */
 /** @typedef {import('../types.js').DealStage} DealStage */
 
+/** Pipeline stages in board order. */
 export const STAGES = ['Lead', 'Qualified', 'Proposal Sent', 'Closed Won', 'Closed Lost']
 const CLOSED = ['Closed Won', 'Closed Lost']
+/** Longest activity note allowed (the security rules enforce the same limit). */
 export const MAX_NOTE_LENGTH = 2000
 
 /**

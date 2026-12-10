@@ -1,8 +1,12 @@
+// Notification bell in the top bar (UI component): a dropdown of attention items with an
+// unread count. Read/unread state is kept in this browser's localStorage, not Firestore.
+// Exports the NotificationBell component; items come from attention.js.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Bell, BriefcaseBusiness, CheckCheck, Clock3, Receipt } from 'lucide-react'
 
 const KIND_ICONS = { Billing: Receipt, Milestone: Clock3, Deal: BriefcaseBusiness }
 
+/** The set of item keys already marked read, from localStorage (empty if missing or unreadable). */
 function readSeen(storageKey) {
   try {
     const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]')
@@ -15,6 +19,11 @@ function readSeen(storageKey) {
 /**
  * The bell beside the account button. Lists what needs attention (see attention.js);
  * which ones were read is kept on this device only.
+ * @param {object} props
+ * @param {Array<{ key: string, kind: string, title: string, detail: string, tone?: string, deal?: object }>} props.items
+ *        Attention items from attentionItems().
+ * @param {string} props.storageKey   localStorage key for read items (one per user).
+ * @param {(item: object) => void} props.onOpen  Called when an item is clicked.
  */
 export default function NotificationBell({ items, storageKey, onOpen }) {
   const [open, setOpen] = useState(false)

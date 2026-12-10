@@ -4,9 +4,13 @@
 // statement more than 30 days after its issue date. Statements are never edited; a mistake is
 // fixed by cancelling the statement (its milestones become billable again) and issuing a new one.
 // Older records used Draft / Sent (now read as Issued) and Void (now read as Cancelled).
+// Pure helpers (no Firestore access), used by the UI, the PDF builder and the reports.
 
+/** Days after issue before an unpaid statement is shown as Delayed. */
 export const DELAY_DAYS = 30
+/** Default payment terms: the due date starts this many days after the issue date. */
 export const DEFAULT_TERM_DAYS = 15
+/** Statuses people can filter by (Delayed is derived, the rest are stored). */
 export const STATEMENT_STATUSES = ['Issued', 'Delayed', 'Paid', 'Cancelled']
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -86,4 +90,5 @@ export function statementItems(statement) {
 
 /** Display names for milestone statuses (the stored values keep their original names). */
 export const MILESTONE_LABELS = { Pending: 'Pending', 'Ready to Invoice': 'Ready to bill', Invoiced: 'Billed', Paid: 'Paid' }
+/** The display name of a stored milestone status ('Pending' when empty). @param {string} [status] @returns {string} */
 export const milestoneLabel = status => MILESTONE_LABELS[status] ?? status ?? 'Pending'

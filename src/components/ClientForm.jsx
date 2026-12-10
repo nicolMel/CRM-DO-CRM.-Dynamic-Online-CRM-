@@ -1,9 +1,18 @@
+// Add / edit client form (UI component), shown in a modal on the Clients & Contacts page.
+// Collects company details, the four address lines and the contact list; saving is done by
+// the parent (services/clients.js saveClient). Exports the ClientForm component.
 import { useState } from 'react'
 import { Plus, Trash2, Star } from 'lucide-react'
 import { MAX_CONTACTS, blankContact, contactsOf, normalizeContacts } from '../lib/contacts.js'
 import { ADDRESS_FIELDS, addressFieldsOf } from '../lib/address.js'
 
-/* Company details plus a list of contacts, one of them marked primary. */
+/**
+ * Company details plus a list of contacts, one of them marked primary.
+ * @param {object} props
+ * @param {object|null} [props.client]  The client being edited, or null/undefined for a new one.
+ * @param {(fields: object, contacts: object[]) => Promise<void>} props.onSave  Receives the form fields and normalized contacts.
+ * @param {() => void} props.onCancel
+ */
 export default function ClientForm({ client, onSave, onCancel }) {
   const [contacts, setContacts] = useState(() => {
     const existing = contactsOf(client)
