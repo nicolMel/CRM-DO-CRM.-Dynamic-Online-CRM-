@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 175 48" width="175" height="48" role="img" aria-label="Open the app">
+  <rect x="1" y="1" width="173" height="46" rx="23" fill="#1f3d1b" stroke="#1f3d1b" stroke-width="1.5"/>
+  <g transform="translate(24 15) scale(0.75)" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></g>
+  <text x="52" y="29.5" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="650" fill="#ffffff">Open the app</text>
+</svg>
