@@ -192,17 +192,19 @@ const EMU_PER_PT = 12700
 const columnPixels = width => Math.trunc(width * 7 + 5) // Excel's width-in-characters to pixels at 100%
 
 /**
- * Places the letterhead like the statement's: logo, then the company block, centred over the
- * table. Returns the column the company text starts in and the logo's left edge in points.
+ * Places the letterhead in the top-right corner, like the PDF reports: logo, then the company
+ * block, ending near the table's right edge. Returns the column the company text starts in
+ * and the logo's left edge in points.
  */
 function letterheadPlacement(widths) {
   const starts = []
   let total = 0
   for (const width of widths) { starts.push(total); total += columnPixels(width) }
   const logoPx = Math.round(LOGO_PT.width * 4 / 3)
-  const blockPx = logoPx + 10 + 330
-  const wanted = Math.max(0, (total - blockPx) / 2) + logoPx + 10
-  let column = starts.findIndex(start => start >= wanted)
+  const textPx = 330 // the widest company line (phone and email) at 8 pt
+  // The right-most column the text can start in and still end inside the table.
+  let column = -1
+  starts.forEach((start, i) => { if (start >= logoPx + 10 && start + textPx <= total) column = i })
   if (column < 0) column = Math.max(0, starts.findIndex(start => start >= logoPx + 10))
   if (column < 0) column = 0
   const logoLeftPx = Math.max(2, starts[column] - logoPx - 10)

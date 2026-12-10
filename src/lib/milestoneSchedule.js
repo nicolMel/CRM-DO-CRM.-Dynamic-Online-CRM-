@@ -1,5 +1,10 @@
-// Milestone schedule rules: a closed-won deal is billed in parts whose percentages
-// total exactly 100%, and whose amounts (in the deal's currency) total exactly the deal value.
+// Milestone schedule rules. Two kinds of schedule:
+// - Fixed scope (percentage milestones, or itemized with "fixed scope" on): the parts share the
+//   deal value and must total exactly 100% of it.
+// - Amount-driven (recurring, or itemized as variable): each payment's amount is the input and
+//   the contract value is worked out from them: saved amounts plus the new payments.
+// A milestone's share is always its amount over the contract value (see shareOf), so shares
+// stay right when the contract value changes later (an upgrade, a renewal, a pause).
 
 export const PRESETS = [
   { label: '30 / 40 / 30', rows: [['Downpayment', 30], ['Mid-point delivery', 40], ['Turnover', 30]] },
@@ -12,8 +17,39 @@ const cents = value => Math.round(value * 100) / 100
 let rowCounter = 0
 export const newRow = (name = '', percentage = '') => ({ key: `row-${++rowCounter}`, name, description: '', percentage: String(percentage), due_date: '', status: 'Pending' })
 
-/** Percent already scheduled on a deal by saved milestones. */
-export const scheduledPercent = existing => cents(existing.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0))
+/** Amount already scheduled on a deal by saved milestones, in the deal's currency. */
+export const scheduledAmount = existing => cents(existing.reduce((sum, m) => sum + (Number(m.amount) || 0), 0))
+
+/**
+ * A milestone's share of the contract value, from its amount. Falls back to the saved
+ * percentage only when the deal has no value.
+ */
+export function shareOf(milestone, dealValue) {
+  const value = Number(dealValue) || 0
+  const amount = Number(milestone?.amount)
+  if (value > 0 && Number.isFinite(amount)) return cents(amount / value * 100)
+  return Number(milestone?.percentage) || 0
+}
+
+/** Combined share of several milestones: their amounts added up first, so rounding never shows 100.04%. */
+export const shareOfList = (list, dealValue) => scheduledPercent(list, dealValue)
+
+/** Percent of the contract value already scheduled by saved milestones. */
+export function scheduledPercent(existing, dealValue) {
+  const value = Number(dealValue) || 0
+  if (value > 0) return cents(scheduledAmount(existing) / value * 100)
+  return cents(existing.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0))
+}
+
+/**
+ * Amount-driven payments: the new contract value (saved amounts plus the new payments) and
+ * each new payment's share of it. A share never rounds down to 0%.
+ */
+export function contractFromAmounts(existing, amounts) {
+  const value = cents(scheduledAmount(existing) + amounts.reduce((sum, a) => sum + (Number(a) || 0), 0))
+  const shares = amounts.map(a => (value > 0 ? Math.max(0.01, cents((Number(a) || 0) / value * 100)) : 0))
+  return { value, shares }
+}
 
 /**
  * Peso amount for each new row. Every row gets its share rounded to the centavo, and the
@@ -23,7 +59,7 @@ export const scheduledPercent = existing => cents(existing.reduce((sum, m) => su
 export function rowAmounts(dealValue, existing, rows) {
   const value = Number(dealValue) || 0
   const amounts = rows.map(row => cents(value * (Number(row.percentage) || 0) / 100))
-  const total = scheduledPercent(existing) + rows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0)
+  const total = scheduledPercent(existing, value) + rows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0)
   if (rows.length && Math.abs(total - 100) < EPSILON) {
     const existingAmount = existing.reduce((sum, m) => sum + (Number(m.amount) || 0), 0)
     const others = amounts.slice(0, -1).reduce((sum, a) => sum + a, 0)
@@ -32,9 +68,10 @@ export function rowAmounts(dealValue, existing, rows) {
   return amounts
 }
 
-/** Problems that block saving, in the order a person would fix them. Empty means ready. */
-export function scheduleProblems(existing, rows) {
+/** Problems that block saving a fixed-scope (percentage) schedule. Empty means ready. */
+export function scheduleProblems(existing, rows, dealValue) {
   const problems = []
+  if (scheduledPercent(existing, dealValue) >= 100 - EPSILON) return ['This deal is fully scheduled. To add payments, use Recurring or Itemized (variable); they raise the contract value.']
   if (!rows.length) problems.push('Add at least one milestone.')
   rows.forEach((row, i) => {
     const pct = Number(row.percentage)
@@ -42,15 +79,15 @@ export function scheduleProblems(existing, rows) {
     if (!(pct > 0)) problems.push(`Milestone ${i + 1} needs a percentage above 0.`)
     if (!row.due_date) problems.push(`Milestone ${i + 1} needs a target date (it can change later).`)
   })
-  const total = scheduledPercent(existing) + rows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0)
+  const total = scheduledPercent(existing, dealValue) + rows.reduce((sum, row) => sum + (Number(row.percentage) || 0), 0)
   if (total > 100 + EPSILON) problems.push(`The schedule is ${cents(total)}%. Remove ${cents(total - 100)}% to reach exactly 100%.`)
   else if (total < 100 - EPSILON) problems.push(`The schedule is ${cents(total)}%. Add ${cents(100 - total)}% to reach exactly 100%.`)
   return problems
 }
 
 /** Fills a preset into the percentage still free on the deal (all of it for a new deal). */
-export function presetRows(preset, existing) {
-  const free = cents(100 - scheduledPercent(existing))
+export function presetRows(preset, existing, dealValue) {
+  const free = cents(100 - scheduledPercent(existing, dealValue))
   if (free <= 0) return []
   if (free === 100) return preset.rows.map(([name, pct]) => newRow(name, pct))
   // Scale the preset to the remaining share, keeping the total exact on the last row.
@@ -104,7 +141,8 @@ export function recurringPeriods(frequency, start, end) {
 }
 
 /** Problems with the recurring settings themselves (shown before any rows exist). */
-export function recurringProblems(frequency, start, end) {
+export function recurringProblems(frequency, start, end, amount) {
+  if (!(Number(amount) > 0)) return ['Enter the amount per payment.']
   if (!start || !end) return ['Pick a start date and an end date.']
   if (end < start) return ['The end date must be on or after the start date.']
   const count = recurringPeriods(frequency, start, end).length
@@ -113,21 +151,33 @@ export function recurringProblems(frequency, start, end) {
 }
 
 /**
- * One row per period, sharing the deal's free percentage evenly (the last row takes up the
- * rounding). Each row's target date is the start of its period.
+ * One row per period, each for the fixed amount per payment (any row can be changed later,
+ * for an upgrade or a pause). Each row's target date is the start of its period.
  */
-export function recurringRows(frequency, start, end, existing, formatDay = d => d) {
+export function recurringRows(frequency, start, end, amount, formatDay = d => d) {
   const scheme = FREQUENCIES.find(f => f.value === frequency)
   const periods = recurringPeriods(frequency, start, end)
-  const free = cents(100 - scheduledPercent(existing))
-  if (!scheme || !periods.length || periods.length > MAX_RECURRING || free <= 0) return []
-  const share = Math.floor((free / periods.length) * 100) / 100
+  if (!scheme || !periods.length || periods.length > MAX_RECURRING) return []
+  const each = Number(amount) > 0 ? String(cents(Number(amount))) : ''
   return periods.map((period, k) => {
-    const row = newRow(`${scheme.noun} ${k + 1} of ${periods.length}`, k === periods.length - 1 ? cents(free - share * (periods.length - 1)) : share)
+    const row = newRow(`${scheme.noun} ${k + 1} of ${periods.length}`)
+    row.amount = each
     row.description = `Covers ${formatDay(period.start)} – ${formatDay(period.end)}`
     row.due_date = period.start
     return row
   })
+}
+
+/** Problems that block saving amount-driven rows (recurring payments). */
+export function amountRowProblems(rows) {
+  const problems = []
+  if (!rows.length) problems.push('Add at least one payment.')
+  rows.forEach((row, i) => {
+    if (!row.name.trim()) problems.push(`Payment ${i + 1} needs a name.`)
+    if (!(Number(row.amount) > 0)) problems.push(`Payment ${i + 1} needs an amount above 0.`)
+    if (!row.due_date) problems.push(`Payment ${i + 1} needs a target date (it can change later).`)
+  })
+  return problems
 }
 
 /* ---------- Itemized one-time payment ---------- */
@@ -148,12 +198,15 @@ export function itemizedPercent(dealValue, existing, items) {
   const total = lineItemsTotal(items)
   const value = Number(dealValue) || 0
   if (!value) return 0
-  if (Math.abs(total - freeAmount(value, existing)) < 0.005) return cents(100 - scheduledPercent(existing))
+  if (Math.abs(total - freeAmount(value, existing)) < 0.005) return cents(100 - scheduledPercent(existing, value))
   return cents(total / value * 100)
 }
 
-/** Problems that block saving an itemized payment. */
-export function itemizedProblems(dealValue, existing, row, formatMoney = String) {
+/**
+ * Problems that block saving an itemized payment. Only a fixed-scope payment has to add up
+ * to what is left on the deal; a variable one sets the contract value instead.
+ */
+export function itemizedProblems(dealValue, existing, row, formatMoney = String, { fixedScope = false } = {}) {
   const problems = []
   const items = row.line_items ?? []
   if (!row.name.trim()) problems.push('The payment needs a name.')
@@ -166,8 +219,8 @@ export function itemizedProblems(dealValue, existing, row, formatMoney = String)
   if (!row.due_date) problems.push('The payment needs a target date (it can change later).')
   const total = lineItemsTotal(items)
   const free = freeAmount(dealValue, existing)
-  if (items.length && Math.abs(total - free) >= 0.005) {
-    problems.push(`The items add up to ${formatMoney(total)}, but ${formatMoney(free)} of the deal is left to schedule. ${total > free ? 'Lower' : 'Raise'} the prices by ${formatMoney(Math.abs(cents(total - free)))}, or change the deal value.`)
+  if (fixedScope && items.length && Math.abs(total - free) >= 0.005) {
+    problems.push(`The items add up to ${formatMoney(total)}, but ${formatMoney(free)} of the deal is left to schedule. ${total > free ? 'Lower' : 'Raise'} the prices by ${formatMoney(Math.abs(cents(total - free)))}, or choose "Contract value follows the items".`)
   }
   return problems
 }

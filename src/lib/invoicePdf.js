@@ -351,12 +351,13 @@ async function buildReportPdf({ title, summary, empty, columnLayout, rows }) {
 const amountCell = (value, currency) => (currency === 'USD' ? { code: formatCode(value, 'USD') } : pesoValue(value))
 const rateSummary = (rate, records) => (records.some(record => currencyOf(record) === 'USD') ? ` · USD at ₱${Number(rate).toFixed(2)} per US$1` : '')
 
-export function buildInvoicesPdf(statements, { filter = 'All', statusFor = statement => statement.status, rate } = {}) {
-  const count = `${statements.length} ${statements.length === 1 ? 'billing statement' : 'billing statements'}`
+export function buildInvoicesPdf(statements, { filter = 'All', statusFor = statement => statement.status, rate, archived = false } = {}) {
+  const noun = archived ? 'archived billing statement' : 'billing statement'
+  const count = `${statements.length} ${noun}${statements.length === 1 ? '' : 's'}`
   return buildReportPdf({
-    title: 'Billing statements',
-    summary: `${filter === 'All' ? 'All statuses' : filter} · ${count}${rateSummary(rate, statements)}`,
-    empty: filter === 'All' ? 'No billing statements to export.' : 'No billing statements match this filter.',
+    title: archived ? 'Archived billing statements' : 'Billing statements',
+    summary: `${archived ? 'Archived · ' : ''}${filter === 'All' ? 'All statuses' : filter} · ${count}${rateSummary(rate, statements)}`,
+    empty: archived ? 'No archived billing statements to export.' : filter === 'All' ? 'No billing statements to export.' : 'No billing statements match this filter.',
     columnLayout: [
       ['Statement no.', 84], ['Client', 116], ['Project', 124], ['Issued', 74], ['Due', 74],
       ['Amount', 96, 'right'], ['In PHP', 90, 'right'], ['Status'],
@@ -375,7 +376,7 @@ export function buildInvoicesPdf(statements, { filter = 'All', statusFor = state
 }
 
 export async function downloadInvoicesPdf(statements, options) {
-  ;(await buildInvoicesPdf(statements, options)).save('eacomm-billing-statements.pdf')
+  ;(await buildInvoicesPdf(statements, options)).save(options?.archived ? 'eacomm-archived-billing-statements.pdf' : 'eacomm-billing-statements.pdf')
 }
 
 export function buildDealsPdf(deals, rate) {

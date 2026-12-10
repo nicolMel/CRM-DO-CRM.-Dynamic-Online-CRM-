@@ -10,6 +10,7 @@ import { addressFieldsOf, addressText } from '../lib/address.js'
 import { primaryContactOf } from '../lib/contacts.js'
 import { currencyOf, toPhp } from '../lib/currency.js'
 import { daysBetween, isOpenStatement } from '../lib/statements.js'
+import { shareOf } from '../lib/milestoneSchedule.js'
 
 export const MAX_MILESTONES_PER_STATEMENT = 10
 
@@ -90,7 +91,7 @@ export async function createStatement({ dealId, milestoneIds, dueDate, user }) {
       milestone_id: id,
       name: data.name ?? '',
       description: data.description ?? '',
-      percentage: Number(data.percentage) || 0,
+      percentage: shareOf(data, deal.value), // of the contract value when billed
       amount: data.amount,
       ...(Array.isArray(data.line_items) && data.line_items.length ? { line_items: data.line_items } : {}),
     }))

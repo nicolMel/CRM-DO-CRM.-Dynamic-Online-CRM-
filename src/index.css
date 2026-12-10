@@ -1346,7 +1346,7 @@ body { margin: 0; min-width: 320px; }
 .app-shell .scheme-switch button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--panel-line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
 .app-shell .scheme-switch button small { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
 .app-shell .scheme-switch button[aria-checked="true"] { border-color: var(--green); background: var(--green-tint); box-shadow: inset 0 0 0 1px var(--green); }
-.app-shell .recurring-settings { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; }
+.app-shell .recurring-settings { display: grid; grid-template-columns: 1fr 1.2fr 1fr 1fr; gap: 10px; align-items: end; }
 .app-shell .recurring-settings .field { margin: 0; }
 .app-shell .recurring-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
 .app-shell .itemized-payment { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--panel-line); border-radius: var(--r-lg); background: var(--paper); }
@@ -1789,3 +1789,30 @@ html { font-size: 93.75%; }
 .app-shell .dashboard-dropdown-options button[aria-checked="true"] { color: var(--deep); font-weight: 600; }
 .app-shell .dashboard-dropdown-options button[aria-checked="true"] .dropdown-option-check { visibility: visible; }
 .app-shell .dashboard-dropdown-options button[role="menuitem"] .dropdown-option-check { display: none; }
+
+/* Phones: the archived deals list stacks into one block per deal, like the other lists. */
+@media (max-width: 700px) {
+  .app-shell .archived-deals { overflow: visible; }
+  .app-shell .archived-deals table { min-width: 0; }
+  .app-shell .archived-deals thead { display: none; }
+  .app-shell .archived-deals :is(table, tbody, tr, td) { display: block; }
+  .app-shell .archived-deals tbody tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .app-shell .archived-deals td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 3px 0; border: 0; }
+  .app-shell .archived-deals td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
+  .app-shell .archived-deals td[data-label="Deal"] { display: block; padding-bottom: 6px; font-size: var(--fs-md); }
+  .app-shell .archived-deals td[data-label="Deal"]::before { display: none; }
+  .app-shell .archived-deals td.row-actions { display: flex; justify-content: flex-start; padding-top: 8px; }
+  .app-shell .archived-deals td.row-actions::before { display: none; }
+}
+
+/* Payment schedule: contract value worked out from the payments, and the itemized value choice. */
+.app-shell .contract-change { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.app-shell .contract-change s { color: var(--muted); }
+.app-shell .contract-change b { color: var(--deep); }
+.app-shell .schedule-row .amount-input { text-align: right; }
+.app-shell .schedule-row .schedule-share { color: var(--muted); font-weight: 500; }
+.app-shell .itemized-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.app-shell .itemized-mode button { display: grid; gap: 2px; padding: 9px 12px; border: 1px solid var(--panel-line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.app-shell .itemized-mode button small { color: var(--muted); font-size: var(--fs-xs); line-height: 1.35; }
+.app-shell .itemized-mode button[aria-checked="true"] { border-color: var(--green); background: var(--green-tint); box-shadow: inset 0 0 0 1px var(--green); }
+@media (max-width: 700px) { .app-shell .itemized-mode { grid-template-columns: 1fr; } }

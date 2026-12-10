@@ -58,7 +58,7 @@ export function dealsReport(deals, ownerFor, rate) {
   }
 }
 
-export function invoicesReport(statements, { statusFor, filter = 'All', rate }) {
+export function invoicesReport(statements, { statusFor, filter = 'All', rate, archived = false }) {
   const rows = statements.map(statement => {
     const amount = invoiceAmount(statement)
     const currency = currencyOf(statement)
@@ -79,10 +79,10 @@ export function invoicesReport(statements, { statusFor, filter = 'All', rate }) 
   })
 
   return {
-    filename: `eacomm-billing-statements-${manilaToday()}`,
-    sheetName: 'Billing statements',
-    title: 'Billing Statements',
-    subtitle: `${filter === 'All' ? 'All statuses' : `Status: ${filter}`} · ${plural(rows.length, 'billing statement')}${rateLine(rate, statements)}`,
+    filename: `eacomm-${archived ? 'archived-' : ''}billing-statements-${manilaToday()}`,
+    sheetName: archived ? 'Archived statements' : 'Billing statements',
+    title: archived ? 'Archived Billing Statements' : 'Billing Statements',
+    subtitle: `${archived ? 'Archived · ' : ''}${filter === 'All' ? 'All statuses' : `Status: ${filter}`} · ${plural(rows.length, archived ? 'archived billing statement' : 'billing statement')}${rateLine(rate, statements)}`,
     generated: generatedOn(),
     totalLabel: 'Total',
     columns: [
