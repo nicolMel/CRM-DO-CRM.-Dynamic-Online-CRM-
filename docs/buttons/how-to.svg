@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 183 48" width="183" height="48" role="img" aria-label="How to use it">
+  <rect x="1" y="1" width="181" height="46" rx="23" fill="#ffffff" stroke="#c9d3cb" stroke-width="1.5"/>
+  <g transform="translate(24 15) scale(0.75)" fill="none" stroke="#1f3d1b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></g>
+  <text x="52" y="29.5" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15.5" font-weight="650" fill="#1f3d1b">How to use it</text>
+</svg>
