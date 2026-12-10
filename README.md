@@ -1,105 +1,264 @@
-# EACOMM CRM
+<p align="center">
+  <img src="docs/banner.svg" alt="EACOMM CRM: from first contact to final payment. Client, Deal, Won, Scheduled, Billed, Paid." width="100%">
+</p>
 
-EACOMM's CRM for managing clients, sales opportunities, payment milestones, and billing statements, from first contact to final payment. It is a single-page app built with React 19 and Vite 8, using Firebase Authentication and Cloud Firestore for sign-in and data. Other main dependencies are Tailwind CSS 4, `@dnd-kit/core` for the pipeline board, `jspdf` for PDF downloads, `three` for the 3D Workspace ID badge, `lucide-react` for icons, and `oxlint` for linting.
+<p align="center">
+  <a href="https://crm-eacomm.web.app"><b>Open the app</b></a> ·
+  <a href="#how-to-use-eacomm-crm">How to use it</a> ·
+  <a href="#who-can-do-what">Roles</a> ·
+  <a href="docs/DEVELOPMENT.md">Developer guide</a>
+</p>
 
-## Local development
+<p align="center">
+  <a href="https://github.com/nicolMel/CRM-DO-CRM.-Dynamic-Online-CRM-/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/nicolMel/CRM-DO-CRM.-Dynamic-Online-CRM-/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-1f3d1b?logo=react&logoColor=white">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-1f3d1b?logo=vite&logoColor=white">
+  <img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-1f3d1b?logo=firebase&logoColor=white">
+  <img alt="Currencies" src="https://img.shields.io/badge/currencies-PHP%20%C2%B7%20USD-1f3d1b">
+</p>
 
-Use Node.js 24 and npm. From the project root in Windows PowerShell, run these commands and open the local URL printed by Vite.
+---
+
+**EACOMM CRM** is the one place where EACOMM keeps track of a sale from the first hello to the last peso. Clients and their contacts, the deals you're chasing, how a won deal gets paid (in milestones, every month, or itemized), the billing statements you send, and the money that comes back are all in one workspace that updates live for the whole team.
+
+<p align="center">
+  <img src="docs/screenshots/overview.jpg" alt="The Overview page: what needs attention, upcoming deals, and totals" width="100%">
+</p>
+
+## The journey of a deal
+
+Every record in the app is a step on one path. Learn the path and you know the app.
+
+```mermaid
+flowchart LR
+    A["🏢 Client<br/>company + contacts"] --> B["💼 Deal<br/>Lead → Proposal Sent"]
+    B --> C{"Closed Won?"}
+    C -- yes --> D["🗓️ Payment schedule<br/>milestones · recurring · itemized"]
+    C -- no --> L["Closed Lost"]
+    D --> E["✅ Ready to bill"]
+    E --> F["🧾 Billing statement<br/>Issued · Delayed after 30 days"]
+    F --> G["💰 Paid"]
+    F -. cancel and reissue .-> E
+```
+
+## What's inside
+
+| | Page | What it's for |
+|---|---|---|
+| 🏠 | **Overview** | Your day at a glance: what **needs attention** (delayed statements, milestones to bill, deals near their close date), upcoming deals, and totals in PHP. |
+| 🏢 | **Clients & Contacts** | Every company, its TIN and address, and all its people. Tap a company for its full record: contract value, collected, outstanding, deals, and statements. |
+| 📊 | **Sales Pipeline** | Drag deals from **Lead** to **Closed Won** on a board, or work in a spreadsheet-style **Sheet**. Each deal has its own panel with the next step and a notes log. |
+| 🗓️ | **Milestones** | How each won deal gets paid: percentage milestones, **recurring** payments, or an **itemized** one-time payment. Mark each one **Ready to bill**. |
+| 🧾 | **Billing Statements** | Issue statements on the company letterhead, download the PDF, mark them paid, or cancel and reissue. |
+| 📈 | **Reports** | Revenue, win rate, pipeline, forecast, top clients, and team performance. Export to Excel, CSV, or PDF. |
+| 👥 | **Team** | Administrators invite people and choose who sees what. |
+
+Also on every page:
+- the 🔔 **bell**, which lists what needs attention;
+- **Ctrl K** search, which jumps to any client, deal, or statement;
+- an **Archived** button, which keeps old records out of the way without ever deleting them.
+
+---
+
+## How to use EACOMM CRM
+
+> **New here?** Read steps 1–2, then follow a deal through steps 3–7. That's the whole app.
+
+### 1. Sign in
+
+<img src="docs/screenshots/login.jpg" alt="The sign-in page" width="100%">
+
+1. Open **[crm-eacomm.web.app](https://crm-eacomm.web.app)**.
+2. Choose **Sign in with Google** and use the Gmail address your administrator added. You can also sign in with an email and password.
+3. Forgot your password? Press **Forgot password?** and follow the email.
+
+> 🔒 Only people added on the **Team** page get in. Anyone else sees no data at all. Turn on **2-Step Verification** in your Google account for extra safety.
+
+### 2. Find your way around
+
+- The **sidebar** on the left opens each page. On a phone, tap **☰** to open it.
+- **Search** (top bar, or press **Ctrl K**) finds clients, contacts, deals, and billing statements from anywhere.
+- The **🔔 bell** shows what needs attention. Tap an item to jump to it, or press **Mark all as read**.
+- Your **name** (top right) opens **Account settings**: change your password, add a profile photo, or sign out.
+
+### 3. Add a client
+
+1. Go to **Clients & Contacts** and press **Add client**.
+2. Enter the company name, industry, TIN, and the four-line address (Street, Town/Barangay, City/State, Country). The address prints in that order on billing statements.
+3. Add one or more **contacts** and press **Make primary** on the main one. Their name and address go on every billing statement.
+
+Tap a company in the list to open its **client record** on the side:
+
+<img src="docs/screenshots/client-panel.jpg" alt="A client record: TIN, address, contract value, collected, outstanding, contacts and deals" width="100%">
+
+From there you can copy an email or phone number in one tap, add a contact, start a **New deal** for this client, or **Edit details**.
+
+> 💡 Use the **Industry** filter and the search box to narrow a long list. **Archived** shows clients you've archived; open one to restore it.
+
+### 4. Create a deal and move it through the pipeline
+
+1. Go to **Sales Pipeline** and press **Add deal**.
+2. Enter the deal title, pick the client, and set the value (**PHP** or **USD**), stage, probability, and expected close date. Administrators can also choose who the deal is **assigned to**.
+3. **Drag the card** to the next column as the deal moves on. On a phone, use the **Move to…** menu on the card.
+
+<img src="docs/screenshots/pipeline.jpg" alt="The Sales Pipeline board with five stages" width="100%">
+
+Tap any deal to open its panel. It shows the deal's details, how far its billing has come (**Won → Scheduled → Billed → Paid**), the **next step** with a button that does it, every payment, and a **Notes & activity** log of who changed what and when.
+
+<img src="docs/screenshots/deal-panel.jpg" alt="A deal's panel with progress steps, the next step, and its milestone payments" width="100%">
+
+> 💡 USD deals show their peso value underneath, at the day's exchange rate. Every total in the app is in PHP.
+> A deal needs a value above zero before it can be marked **Closed Won**.
+
+### 5. Won the deal? Set up how it gets paid
+
+Go to **Milestones** and press **Create milestone payments** (or use the button in the deal's panel). Pick the deal, then choose how the client pays:
+
+| Scheme | Use it when… | How the contract value works |
+|---|---|---|
+| **Milestones** | The scope is fixed and payment is split in parts, such as **30 / 40 / 30**. | The deal value stays as it is. The parts must add up to exactly **100%**. |
+| **Recurring** | The client pays a **fixed amount every month, quarter, or half-year** (support, hosting, retainers). | You enter the **amount per payment**; the contract value is **worked out from the payments**. |
+| **Itemized one-time** | One payment made of listed items (a laptop, a license, installation). | By default the contract value **follows the items**. Choose **Fixed scope** if the items must add up to what's left on the deal. |
+
+<img src="docs/screenshots/recurring.jpg" alt="Setting up six monthly payments of ₱25,000; the contract value becomes ₱150,000" width="100%">
+
+**Recurring payments, step by step**
+1. Choose **Recurring**, then set **Every** (monthly, quarterly, or semiannual), the **Amount per payment**, the **Start date**, and the **End date**.
+2. The app makes one payment per period, each due at the start of its period, and shows the new contract value. For example, 6 × ₱25,000 = ₱150,000.
+3. Need one month to be different (an upgrade, a discount, a paused month)? Change that row's amount before saving.
+4. Press **Save**. The deal's contract value updates to match.
+
+> 🔁 **Renewing a contract?** A fully scheduled deal can still take more **Recurring** or **Itemized** payments. The contract value grows and every payment's share is worked out again. Nothing is split evenly behind your back.
+
+Each payment starts as **Pending**. When the work is done or the date comes, switch it to **Ready to bill** in the Milestones table.
+
+<p>
+  <img src="docs/screenshots/milestones.jpg" alt="The Milestones page: status cards, search, status filter, and payments grouped by company and deal" width="100%">
+</p>
+
+> 💡 Use the **Status** filter and the search box to find payments. Payments are grouped by company, then by deal, with a progress bar for each deal.
+
+### 6. Bill it
+
+1. Go to **Billing Statements** and press **Create billing statement**, or use the deal panel's **next step**.
+2. Pick the deal and tick one or more payments that are **Ready to bill**. One statement can bill several of them.
+3. Check the due date (15 days from today by default) and press **Issue billing statement**. The app numbers the statement (for example `2026-12-001`) and marks the payments **Billed**.
+4. Press **Download billing** for the PDF on the company letterhead, ready to send.
+
+| Status | Meaning |
+|---|---|
+| **Issued** | Sent and waiting for payment. |
+| **Delayed** | Still unpaid more than 30 days after it was issued. |
+| **Paid** | An administrator pressed **Mark as Paid**. USD statements save that day's exchange rate. |
+| **Cancelled** | Withdrawn. Its payments go back to **Ready to bill** so you can issue a corrected statement. |
+
+> ⚠️ Issued statements can't be edited. If one is wrong, **Cancel** it and issue a new one.
+
+### 7. Keep an eye on things
+
+- **Overview**: start your day here. **Needs attention** lists the most urgent items first.
+- **Reports**: revenue collected, win rate, pipeline value, weighted forecast, sales by stage, top clients, and team performance.
+
+<img src="docs/screenshots/reports.jpg" alt="Reports & Analytics" width="100%">
+
+- **Exports**: **Export deals** on Reports, and the export menu on Billing Statements, give you **Excel, CSV, or PDF** files. Excel and PDF files carry the company letterhead.
+
+### 8. Archive, don't delete
+
+Old clients, deals, payments, and closed statements can be **archived** (administrators only). Archived records disappear from lists, totals, and reports, but nothing is deleted. Press **Archived** on any page to see them, and **Restore** to bring one back.
+
+> Billed and paid payments can't be archived, so the money trail always stays intact.
+
+### 9. Manage the team (administrators)
+
+1. Open **Team** and add a person with their full name, Gmail address, and role.
+2. They sign in with Google using that address; their account is created on the first sign-in.
+3. Change roles or turn access off at any time. Turning access off signs them out immediately.
+
+---
+
+## Who can do what
+
+| | Administrator | Sales representative |
+|---|:---:|:---:|
+| See clients and contacts | ✅ all | ✅ all |
+| See deals, payments, and statements | ✅ everyone's | ✅ only their own |
+| Create deals | ✅ for anyone | ✅ for themselves |
+| Set up payments and issue billing statements | ✅ | ✅ on their own won deals |
+| Cancel a billing statement | ✅ | ✅ their own |
+| **Mark a statement as Paid** | ✅ | — |
+| Archive and restore records | ✅ | — |
+| Reassign deals, manage the team | ✅ | — |
+
+## Works on your phone
+
+Every page fits a phone screen: tables turn into cards, the pipeline gets stage tabs and a **Move to…** menu, and the menus stay on screen.
+
+<p align="center">
+  <img src="docs/screenshots/phone-overview.jpg" alt="Overview on a phone" width="30%">
+  &nbsp;
+  <img src="docs/screenshots/phone-pipeline.jpg" alt="Sales Pipeline on a phone" width="30%">
+  &nbsp;
+  <img src="docs/screenshots/phone-milestones.jpg" alt="Milestones on a phone" width="30%">
+</p>
+
+## Quick answers
+
+<details>
+<summary><b>Why does a payment's share change after I add more payments?</b></summary>
+
+A payment's share is always its amount divided by the deal's current contract value. When a renewal or an itemized payment raises the contract value, older payments become a smaller part of it. Their amounts never change.
+</details>
+
+<details>
+<summary><b>Can I edit a billing statement?</b></summary>
+
+No. Statements are final once issued, like a printed receipt. **Cancel** the wrong one; its payments go back to **Ready to bill**, and you can issue a corrected statement.
+</details>
+
+<details>
+<summary><b>Where do the peso values of USD deals come from?</b></summary>
+
+From a free daily exchange-rate feed, refreshed at most every 12 hours. When a USD statement is marked paid, that day's rate is saved on it, so the amount collected never moves afterwards.
+</details>
+
+<details>
+<summary><b>I signed in but see nothing.</b></summary>
+
+Your account isn't on the **Team** page yet, or its access was turned off. Ask an administrator to add you with the same Gmail address you signed in with.
+</details>
+
+<details>
+<summary><b>Did I lose an archived record?</b></summary>
+
+No. Nothing is ever deleted. Press **Archived** on that page to find it, then **Restore**.
+</details>
+
+---
+
+## For developers
+
+Run it locally against the Firebase emulators with ready-made test accounts. No live data needed:
 
 ```powershell
 npm.cmd ci
-npm.cmd run dev
+npm.cmd run emulators
 ```
 
-Use `npm.cmd run lint` to check the code, `npm.cmd run build` to build into `dist/`, and `npm.cmd run preview` to preview the build locally.
+Then, in a second terminal:
 
-`npm.cmd run dev` talks to the live Firebase project set in `src/firebase/config.js` (`crm-eacomm`, also the default in `.firebaserc`).
+```powershell
+npm.cmd run seed:local
+npm.cmd run dev:local
+```
 
-## Local emulators and security rules tests
+The **[developer guide](docs/DEVELOPMENT.md)** covers:
+- the emulators and their test accounts;
+- the security rules tests;
+- CI and automatic deploys;
+- Firebase setup;
+- statement numbering;
+- how payment schedules work out the contract value;
+- the project layout.
 
-To work without touching live data, run the app against the Firebase Local Emulator Suite. It needs Java 11 or newer and the Firebase CLI (`npm.cmd install -g firebase-tools`). Everything uses the `demo-crm` project ID; Firebase never connects `demo-` projects to a real database. Ports are Auth 9099 and Firestore 8085 (8080 is often taken by other servers), set in `firebase.json`.
-
-1. `npm.cmd run emulators` starts the Auth and Firestore emulators. Leave it running; the Emulator UI link it prints shows the data.
-2. In a second terminal, `npm.cmd run seed:local` adds sample clients and deals plus two test accounts: `admin@eacomm.test` (administrator) and `rep@eacomm.test` (sales representative), both with the password `test-password-123`. Emulator data is cleared when the emulators stop, so seed again after each start.
-3. `npm.cmd run dev:local` starts the app in emulator mode. Sign in with one of the test accounts.
-
-`npm.cmd run test:rules` starts the emulators, runs the security rules tests in `tests/firestore.rules.test.mjs`, and the end-to-end billing test in `tests/lifecycle.test.mjs`, and shuts them down. The rules tests sign in as an administrator, two sales representatives, an inactive account, an invited person, and a signed-out visitor, and check who can read and change clients, contacts, deals and their notes, milestones, billing statements, invites, and the statement counter. The lifecycle test runs the app's own service code through client → USD deal → milestone payments → billing statement → cancel → reissue → paid. They use Node's built-in test runner and the app's own Firebase library, so there is nothing extra to install. Run them before publishing `firestore.rules`.
-
-## Automatic checks and deploys
-
-GitHub Actions runs `.github/workflows/ci.yml`:
-
-- **Every pull request to `main`** (and every push to `main`): installs dependencies, runs lint, builds the app, and runs the security rules tests on the emulators. The result shows as a check on the pull request.
-- **Every push to `main`**, only after those checks pass: deploys the website, `firestore.rules`, and `firestore.indexes.json` to the `crm-eacomm` project. Merging a pull request counts as a push.
-
-The deploy step needs a service account key, added once as a repository secret:
-
-1. In the Firebase console, open the `crm-eacomm` project, then **Project settings → Service accounts → Generate new private key**. A JSON file downloads.
-2. On GitHub, open the repository's **Settings → Secrets and variables → Actions → New repository secret**. Name it `FIREBASE_SERVICE_ACCOUNT` and paste the whole contents of the JSON file.
-3. Delete the downloaded file afterwards. Never commit it: it grants admin access to the Firebase project.
-
-Without the secret, pull request checks still run; only the deploy fails, with a message pointing here. You can also run the workflow by hand from the repository's **Actions** tab (**CI → Run workflow**).
-
-## Firebase setup and access
-
-1. Configure the Firebase web app in `src/firebase/config.js` and create a Cloud Firestore database.
-2. In **Firebase console → Authentication → Sign-in method**, turn on:
-   - **Email/Password**.
-   - **Google**, choosing a support email.
-3. In **Authentication → Settings → Authorized domains**, make sure every address the app is opened from is listed (`crm-eacomm.web.app` and `crm-eacomm.firebaseapp.com` are there by default; add preview-channel or custom domains). Google sign-in only works on listed domains.
-4. The first administrator is created by hand: an account in Firebase Authentication plus a Firestore `users/{AUTH_UID}` document with `full_name`, `email`, `role: "admin"`, and `is_active: true`. After that, administrators add everyone else on the **Team** page.
-5. Apply `firestore.rules` and `firestore.indexes.json` before working with real data (`firebase deploy --only firestore`, or merge to `main` and let CI deploy them).
-6. To host the app, run `npm.cmd run build` and deploy `dist/` with Firebase Hosting. `firebase.json` already rewrites every path to `index.html`.
-
-The Firestore collections are `users`, `invites`, `clients`, `deals` (with an `activity` subcollection per deal), `milestones`, `invoices` (billing statements), and `counters`. Any other path is denied by the rules.
-
-## Signing in
-
-- Sign in with **Google**, or with email and password.
-- Only people an administrator added on the **Team** page get in. Anyone else who signs in sees no CRM data: the database rules refuse every read and write unless the account has an active profile.
-- Turning someone's access off, or removing them, signs them out and blocks them at the database at once.
-- Ask everyone to turn on **2-Step Verification** in their Google account. Google then asks for the second step itself, so the CRM does not need its own emailed code.
-
-## Team and roles
-
-- **Team** (administrators): add a person with their full name, Gmail address, and role. They then sign in with Google using that address; their profile is created from the invite on first sign-in and the invite is used up. Administrators can change roles, turn access off and on again, and remove invites that were not used.
-- **Administrator (`admin`).** Sees all deals, milestones, and billing statements. Can assign deals, archive clients, mark statements paid, and manage the team.
-- **Sales representative (`sales_rep`).** Sees only the deals, milestones, and billing statements assigned to them, and cannot reassign deals. Can create deals for themselves, create milestone payments on their own closed-won deals, issue billing statements, and cancel their own statements.
-- **Everyone signed in.** All active users share one client directory. Accounts that are missing a profile (and have no invite), inactive, or given an unknown role are signed out with a message explaining why.
-
-## Workspace features
-
-- **Account settings.** Change your password by confirming the current one, sign out, and set a profile photo stored in the current browser.
-- **Overview.** A **Needs attention** list first (delayed billing statements, milestones ready to bill, deals past or near their close date), then the week's deals, then totals and charts. All totals are in PHP.
-- **Clients & Contacts.** Search by company, industry, address, or any contact. Addresses are four lines (Street, Town/Barangay, City/State, Country), printed in that order on billing statements; clients saved with the older one-line address show it in the Street field until edited. Each email is a `mailto:` link with a copy button, and phone numbers have a copy button. Click a company name for the **Client 360°** panel: details, contacts, deals, billing statements, and total billed.
-- **Sales Pipeline.** Drag-and-drop board (or the **Move to…** menu on phones). Deals are priced in **PHP or USD**; USD amounts show their PHP equivalent underneath, and column totals are in PHP. Stage rules: a won deal with milestone payments stays Closed Won, and a deal needs a value above zero to be marked Closed Won. Click a deal for its panel: billing progress, next step, milestone payments, billing statements, and a **Notes & activity** log (notes plus every stage change, who and when; entries cannot be edited or deleted).
-- **Currency conversion.** The USD→PHP rate comes from the free open.er-api.com feed (no key), refreshed at most every 12 hours and kept in the browser as a fallback. When a USD statement is marked paid, the rate of that day is saved on it and the client's billed total grows by the PHP amount.
-- **Milestones.** **Create milestone payments** opens the schedule builder for a closed-won deal: quick splits (30 / 40 / 30, 50 / 50, 100%) or your own rows, each with a name, description, share, due date, and starting status. Amounts are in the deal's currency and the schedule must total exactly 100%. Switch a milestone between **Pending** and **Ready to bill** until it is billed.
-- **Reports.** Revenue, win rate, pipeline, weighted forecast, billing chart, sales by stage, top clients, and team performance, all in PHP.
-
-## Billing statements
-
-- The app never says "invoice": everything is a **billing statement**. (The Firestore collection keeps its original name, `invoices`, so existing records and rules stay valid.)
-- **Create billing statement**: pick a closed-won deal and tick one or more milestones that are ready to bill. The due date starts 15 days after today and can be changed; the statement's payment terms use the same number of days ("within fifteen (15) days"). One transaction reserves the statement number, saves a snapshot of the client, primary contact, address, and milestones, and marks the milestones **Billed**.
-- Statuses: **Issued**, **Delayed** (still unpaid more than 30 days after the date issued), **Paid** (after an administrator presses **Mark as Paid**), and **Cancelled**.
-- Actions: **Download billing**, **Mark as Paid** (administrators), **Cancel**. Statements cannot be edited; if one is wrong, cancel it (its milestones become ready to bill again) and issue a new one. Paid and cancelled statements are final.
-- The PDF follows the company template: letterhead, statement number, date issued (e.g. 2 December 2026), primary contact and address, one row per milestone ("30% of Total Project Cost of: PHP 100,000.00"), total amount due, payment terms and bank details, and the signatory. Paid and cancelled copies carry a stamp.
-- Exports (Excel, CSV, PDF) list each statement's currency and amount plus its PHP amount, which is the column that is totalled.
-
-## Statement numbering and existing records
-
-- Statement numbers use `YYYY-MM-NNN` and the Manila calendar. The sequence in `counters/invoices_YYYY` continues across months within the same year, and the rules only let it increase by exactly one.
-- Older records keep working: `Draft`/`Sent` statements show as Issued (and can be paid or cancelled), `Void` shows as Cancelled, deals and milestones without a currency are PHP, and older single-milestone statements print their one milestone.
-- Before rolling out the rules to an existing project, backfill `assigned_to` on older milestones and statements from their deal. Closed deals also need `closed_at` to appear on the board (it shows active deals plus deals closed in the last 60 days).
-- Verify role permissions, numbering, and billing transitions with non-production data before rollout.
-
-## Project layout
-
-- `src/App.jsx` handles authentication and the profile check, then renders either `LoginPage` or `Dashboard`.
-- `src/components/Dashboard.jsx` holds the workspace pages, forms, and exports; its data comes from `src/services/`. Overview, analytics, account settings, and the Workspace ID have their own components alongside it.
-- `src/services/` holds every Firestore read and write: `workspace.js` (live listeners, scoped by role), `clients.js`, `deals.js`, `milestones.js`, `billing.js` (billing statement transactions: issue, mark paid, cancel), and `team.js` (invites and accounts). Components call these instead of Firestore directly.
-- `src/types.js` documents every record (users, invites, clients, contacts, deals, activity, milestones, billing statements, counters) as JSDoc types. The project is JavaScript, so these stand in for TypeScript interfaces; VS Code uses them for autocomplete.
-- `src/lib/` has formatting and Manila date helpers, the PDF builders (`invoicePdf.js`, including the billing statement template), currency (`currency.js`), addresses (`address.js`), billing statement statuses and wording (`statements.js`), and profile photo processing.
-- `firestore.rules` is the source of truth for who can read and write each collection.
-- `CHANGES.md` lists earlier fixes and the features still not built, including a Client 360 view, deal activity notes, a user-management screen, and end-to-end tests. `tests/` holds the security rules tests and the local seed script.
-- `WelcomePage.jsx` and `CrmWelcomeSection.jsx` are an alternate welcome layout that the app does not currently use. The live sign-in screen is `LoginPage.jsx`.
+<p align="center"><sub>Built for <b>EACOMM Corporation</b> · Screenshots use sample data from the local test database.</sub></p>
