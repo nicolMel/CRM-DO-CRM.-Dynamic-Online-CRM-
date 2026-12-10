@@ -1779,3 +1779,13 @@ html { font-size: 93.75%; }
 .app-shell .pipeline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
 .app-shell .pipeline-controls .pipeline-view-switch { margin: 0; }
 .app-shell .pipeline-controls .archived-button { margin-right: 0; height: auto; align-self: stretch; }
+
+/* Filter menus: solid panel (nothing shows through), label left, muted count and tick on the right. */
+.app-shell .dashboard-dropdown-options { z-index: 30; background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; min-inline-size: max(100%, 168px); }
+.app-shell .dashboard-dropdown-options button { justify-content: flex-start; gap: 8px; padding: 6px 10px; font-weight: 500; }
+.app-shell .dashboard-dropdown-options .dropdown-option-label { flex: 1; }
+.app-shell .dashboard-dropdown-options .dropdown-option-count { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); font-size: var(--fs-2xs); font-weight: 600; line-height: 18px; text-align: center; }
+.app-shell .dashboard-dropdown-options .dropdown-option-check { flex: none; color: var(--green); visibility: hidden; }
+.app-shell .dashboard-dropdown-options button[aria-checked="true"] { color: var(--deep); font-weight: 600; }
+.app-shell .dashboard-dropdown-options button[aria-checked="true"] .dropdown-option-check { visibility: visible; }
+.app-shell .dashboard-dropdown-options button[role="menuitem"] .dropdown-option-check { display: none; }
