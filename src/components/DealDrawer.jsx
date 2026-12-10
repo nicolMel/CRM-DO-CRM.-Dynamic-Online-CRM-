@@ -3,11 +3,13 @@ import { X, Pencil, Archive, ArrowRight, Check, FileDown, Trophy, CircleSlash, M
 import { InitialsBadge, DueChip, Money, StatusPill } from './ui.jsx'
 import { invoiceAmount } from '../lib/format.js'
 import { isOpenStatement, milestoneLabel } from '../lib/statements.js'
+import { shareOf, shareOfList } from '../lib/milestoneSchedule.js'
 import { MAX_NOTE_LENGTH, addNote, watchActivity } from '../services/deals.js'
 
 const OPEN_STAGES = ['Lead', 'Qualified', 'Proposal Sent']
 const STEP_LABELS = ['Won', 'Scheduled', 'Billed', 'Paid']
-const share = list => Math.round(list.reduce((sum, m) => sum + (Number(m.percentage) || 0), 0) * 100) / 100
+// Shares are worked out from each amount over the deal's current value.
+const shareFor = value => list => shareOfList(list, value)
 
 /**
  * Everything about one deal in one place: its details, how far its billing has come,
@@ -26,6 +28,7 @@ export default function DealDrawer({
 
   const statementFor = milestone => statements.find(s => s.id === milestone.invoice_id)
   const ordered = [...milestones].sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
+  const share = shareFor(deal.value)
   const scheduled = share(milestones)
   const billedShare = share(milestones.filter(m => ['Invoiced', 'Paid'].includes(m.status)))
   const paidShare = share(milestones.filter(m => m.status === 'Paid'))
@@ -107,7 +110,7 @@ export default function DealDrawer({
                       <div className="ms-main">
                         <b>{milestone.name}</b>
                         {milestone.description && <small className="ms-desc">{milestone.description}</small>}
-                        <small>{Number(milestone.percentage)}% · target {formatDate(milestone.due_date)}</small>
+                        <small>{shareOf(milestone, deal.value)}% · target {formatDate(milestone.due_date)}</small>
                       </div>
                       <div className="ms-side">
                         <strong><Money value={milestone.amount} record={deal} /></strong>

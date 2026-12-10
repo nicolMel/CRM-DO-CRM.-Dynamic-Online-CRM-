@@ -12,12 +12,18 @@ export const EDITABLE_STATUSES = ['Pending', 'Ready to Invoice']
 
 /**
  * Saves a deal's whole schedule in one batch, so either every milestone is created or none
- * are. The rows are already checked to total exactly 100% (see lib/milestoneSchedule.js).
+ * are. Fixed-scope rows are already checked to total exactly 100% (see lib/milestoneSchedule.js).
+ * For recurring and variable itemized payments, contractValue is the deal's new value, worked
+ * out from the payment amounts; it is written in the same batch.
  * @param {Deal & { id: string }} deal
  * @param {Array<Pick<Milestone, 'name' | 'description' | 'percentage' | 'amount' | 'due_date' | 'status'> & { line_items?: Array<{ name: string, amount: number }> }>} rows
+ * @param {number | null} [contractValue]
  */
-export async function createSchedule(deal, rows) {
+export async function createSchedule(deal, rows, contractValue = null) {
   const batch = writeBatch(db)
+  if (contractValue != null && Math.abs(contractValue - (Number(deal.value) || 0)) >= 0.005) {
+    batch.update(doc(db, 'deals', deal.id), { value: contractValue, updated_at: serverTimestamp() })
+  }
   for (const row of rows) {
     batch.set(doc(collection(db, 'milestones')), {
       deal_id: deal.id,

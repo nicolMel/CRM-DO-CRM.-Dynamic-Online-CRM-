@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addDays, daysBetween, DEFAULT_TERM_DAYS, termWords } from '../lib/statements.js'
 import { currencyOf, formatAmount } from '../lib/currency.js'
 import { Money } from './ui.jsx'
+import { shareOf } from '../lib/milestoneSchedule.js'
 
 /*
  * Issues a billing statement for one or more milestones of a closed-won deal that are
@@ -59,7 +60,7 @@ export default function StatementForm({ deals, readyMilestonesFor, today, format
               <span className="statement-pick-main">
                 <b>{m.name}</b>
                 {m.description && <small>{m.description}</small>}
-                <small>{Number(m.percentage)}% · target {formatDate(m.due_date)}</small>
+                <small>{shareOf(m, deal.value)}% · target {formatDate(m.due_date)}</small>
               </span>
               <Money value={m.amount} currency={currency} />
             </label>
