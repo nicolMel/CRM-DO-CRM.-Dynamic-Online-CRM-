@@ -100,6 +100,7 @@
 
 .lp-link{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .lp-link:disabled{opacity:.6;cursor:default}
+.lp-forgot{text-align:center}
 
 /* Desktop: size everything to the window height so the whole page fits without scrolling. */
 @media (min-width: 901px) {
