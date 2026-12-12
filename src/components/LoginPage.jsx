@@ -129,7 +129,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
           {error && <p className="lp-error" role="alert">{error}</p>}
           {info && <p className="lp-hint" role="status">{info}</p>}
           <button className="lp-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          {onForgot && <p className="lp-help"><button type="button" className="lp-link" onClick={onForgot} disabled={busy}>Forgot password?</button></p>}
+          {onForgot && <p className="lp-help lp-forgot"><button type="button" className="lp-link" onClick={onForgot} disabled={busy}>Forgot password?</button></p>}
           {onGoogle && (
             <>
               <div className="lp-or" role="separator"><span>or</span></div>
