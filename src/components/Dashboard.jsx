@@ -10,6 +10,9 @@ import DashboardOverview, { BillingChart } from './DashboardOverview.jsx'
 import AccountSettings from './AccountSettings.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import { attentionItems } from './attention.js'
+import { calendarEvents } from './calendarEvents.js'
+import CalendarButton from './CalendarButton.jsx'
+import HelpMenu from './HelpMenu.jsx'
 import ClientForm from './ClientForm.jsx'
 import ClientRow from './ClientRow.jsx'
 import ClientDrawer from './ClientDrawer.jsx'
@@ -407,6 +410,8 @@ export default function Dashboard({profile,onLogout}){
  const phpStatements = ownInvoices.map(s => phpStatement(s, rate))
  // The bell lists the same items as Needs attention on the Overview.
  const notifications = attentionItems({ deals: phpDeals, invoices: phpStatements, milestones: phpMilestones, today, formatMoney: money })
+ // The calendar in the top bar: close dates, payment target dates and statement due dates.
+ const scheduled = calendarEvents({ deals: phpDeals, milestones: phpMilestones, invoices: phpStatements.filter(s => !s.archived), today, formatMoney: money })
  const analytics = buildWorkspaceAnalytics({ deals: phpDeals, invoices: phpStatements, milestones: phpMilestones, today })
  const usdInUse = visibleDeals.some(d => currencyOf(d) === 'USD')
  const rateNote = `USD amounts are shown in PHP at ₱${rate.toFixed(2)} per US$1${rateInfo.asOf ? ` (rate of ${date(rateInfo.asOf)})` : ''}${rateInfo.source === 'fallback' ? ' — an estimate, the live rate could not be loaded' : ''}.`
@@ -892,8 +897,12 @@ export default function Dashboard({profile,onLogout}){
  <main className="main-area">
   <header className="topbar">
    <button className="icon-btn mobile-menu" type="button" aria-label="Open menu" aria-controls="workspace-navigation" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}><MenuIcon size={20} /></button>
-   <NotificationBell items={notifications} storageKey={`eacomm-crm:notifications-read:${profile.uid}`}
-    onOpen={item => { if (item.deal) openDeal(item.deal); else { setInvoiceFilter('All'); navigateTo('Billing Statements') } }} />
+   <div className="topbar-tools">
+    <HelpMenu admin={admin} />
+    <CalendarButton events={scheduled} today={today} onOpen={item => openDeal(item.deal)} />
+    <NotificationBell items={notifications} storageKey={`eacomm-crm:notifications-read:${profile.uid}`}
+     onOpen={item => { if (item.deal) openDeal(item.deal); else { setInvoiceFilter('All'); navigateTo('Billing Statements') } }} />
+   </div>
    <button type="button" className="topbar-user" onClick={() => navigateTo('Account settings')} aria-label={`Account settings for ${displayName}`}>
     <span className="topbar-avatar" aria-hidden="true">{profilePhoto ? <img src={profilePhoto} alt="" /> : initialsOf(displayName)}</span>
     <span className="topbar-who"><b>{displayName}</b><small>{roleLabel}</small></span>
