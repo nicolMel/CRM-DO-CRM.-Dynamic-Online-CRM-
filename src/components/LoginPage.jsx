@@ -88,7 +88,7 @@ export default function LoginPage({ email, setEmail, password, setPassword, erro
       </svg>
 
       <header className="lp-head">
-        <div className="lp-brand"><img className="lp-logo" src={`${import.meta.env.BASE_URL}eacomm-mark.png`} alt="" width="40" height="40" />EACOMM<span>.</span><b>CRM</b></div>
+        <div className="lp-brand"><img className="lp-logo" src={`${import.meta.env.BASE_URL}eacomm-mark.png`} alt="" width="40" height="40" />EACOMM<b>CRM</b></div>
       </header>
 
       <main className="lp-main">

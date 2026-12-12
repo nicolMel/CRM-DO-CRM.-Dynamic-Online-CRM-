@@ -14,11 +14,10 @@
 
 /* Header, shaped like the website's menu */
 .lp-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 24px; padding: 18px clamp(18px, 5vw, 72px); animation: lp-drop .9s cubic-bezier(.42, 0, .58, 1) both; }
-.lp-brand { display: inline-flex; align-items: baseline; font: 700 32px/1 var(--font-display); letter-spacing: -.5px; }
-.lp-brand span { color: var(--red); }
+.lp-brand { display: inline-flex; align-items: center; font: 400 32px/1 var(--font-brand, "Century Gothic", "Jost", sans-serif); letter-spacing: .03em; }
 /* The EACOMM logo mark, sized with the wordmark so it scales with it. */
 .lp-logo { width: 1.2em; height: 1.2em; margin-right: .32em; align-self: center; object-fit: contain; }
-.lp-brand b { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--panel-line); font: 600 14px/1 var(--font-body); letter-spacing: .1em; color: var(--deep); }
+.lp-brand b { margin-left: 14px; padding: 4px 0 4px 14px; border-left: 1px solid var(--panel-line); font: 400 14px/1 var(--font-brand, "Century Gothic", "Jost", sans-serif); letter-spacing: .4em; color: var(--deep); }
 
 /* Main */
 .lp-main {
