@@ -67,6 +67,8 @@ A deal that doesn't go through ends as **Closed Lost**. A billing statement that
 Also on every page:
 
 - <img src="docs/icons/bell.svg" width="20" align="absmiddle" alt=""> &nbsp;the **bell**, which lists what needs attention;
+- a **calendar**, which shows close dates, payment target dates and billing statement due dates by month;
+- a **Help** button (**?**), which opens the User Manual (and the Admin Manual for administrators) and a few quick tips;
 - <img src="docs/icons/archive.svg" width="20" align="absmiddle" alt=""> &nbsp;an **Archived** button, which keeps old records out of the way without ever deleting them.
 
 <br>
@@ -92,6 +94,8 @@ Also on every page:
 - The **sidebar** on the left opens each page. On a phone, tap the **menu** button to open it.
 - **Clients & Contacts** and **Milestones** each have a search box above their list.
 - The **bell** shows what needs attention. Tap an item to jump to it, or press **Mark all as read**.
+- The **calendar** button (beside the bell) shows a month view. Days with something scheduled have a coloured dot: green for a statement due, amber for a payment target date, blue for a deal's expected close. Tap a day to see its list, then an item to open its deal.
+- The **?** button opens the manuals as PDFs and shows a few quick tips.
 - Your **name** (top right) opens **Account settings**: change your password, add a profile photo, or sign out.
 
 ### <img src="docs/icons/building.svg" width="30" align="absmiddle" alt=""> &nbsp;3. Add a client
